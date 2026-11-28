@@ -4,9 +4,9 @@
   --navy: #1a2f4a;
   --navy-soft: #2a4a6e;
   --cream: #fffdf7;
-  --cream-glass: rgba(255, 252, 245, 0.82);
-  --cream-glass-soft: rgba(255, 252, 245, 0.62);
-  --cream-glass-strong: rgba(255, 252, 245, 0.9);
+  --cream-glass: rgba(255, 252, 245, 0.68);
+  --cream-glass-soft: rgba(255, 252, 245, 0.52);
+  --cream-glass-strong: rgba(255, 252, 245, 0.82);
   --glass-border: rgba(255, 255, 255, 0.58);
   --line: rgba(26, 47, 74, 0.1);
   --line-strong: rgba(26, 47, 74, 0.16);
@@ -147,11 +147,12 @@ button {
 .ob-bg {
   position: fixed;
   inset: 0;
+  /* Bias crop so beach + water + skyline read in gaps around glass */
   background:
-    linear-gradient(180deg, rgba(255, 250, 240, 0.04), rgba(210, 225, 232, 0.08)),
-    url("/hk-bg.jpg") center / cover no-repeat;
-  transform: scale(1.03);
-  filter: saturate(1.08) brightness(1.03);
+    linear-gradient(180deg, rgba(255, 250, 240, 0.02), rgba(210, 225, 232, 0.05)),
+    url("/hk-bg.jpg") 42% 58% / cover no-repeat;
+  transform: scale(1.02);
+  filter: saturate(1.1) brightness(1.04);
   z-index: 0;
 }
 
@@ -289,8 +290,8 @@ button {
 
 .panel {
   background: var(--cream-glass);
-  backdrop-filter: blur(26px) saturate(1.2);
-  -webkit-backdrop-filter: blur(26px) saturate(1.2);
+  backdrop-filter: blur(18px) saturate(1.15);
+  -webkit-backdrop-filter: blur(18px) saturate(1.15);
   border: 1px solid var(--glass-border);
   box-shadow: var(--shadow);
   border-radius: var(--radius);
@@ -1050,9 +1051,9 @@ button {
   gap: 14px;
   padding: 11px 16px;
   border-radius: 16px;
-  background: rgba(255, 252, 245, 0.84);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: rgba(255, 252, 245, 0.72);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   border: 1px solid var(--glass-border);
   box-shadow: var(--shadow);
   font-size: 0.84rem;
