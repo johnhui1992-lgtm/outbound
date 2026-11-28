@@ -148,10 +148,10 @@ button {
   position: fixed;
   inset: 0;
   background:
-    linear-gradient(180deg, rgba(255, 250, 240, 0.08), rgba(200, 220, 230, 0.12)),
+    linear-gradient(180deg, rgba(255, 250, 240, 0.04), rgba(210, 225, 232, 0.08)),
     url("/hk-bg.jpg") center / cover no-repeat;
   transform: scale(1.03);
-  filter: saturate(1.04) brightness(1.02);
+  filter: saturate(1.08) brightness(1.03);
   z-index: 0;
 }
 
@@ -579,7 +579,7 @@ button {
   opacity: 0.55;
 }
 
-/* Weekly map */
+/* Weekly stylized map */
 .week-map {
   flex: 1;
   min-height: 0;
@@ -588,23 +588,11 @@ button {
   overflow: hidden;
   position: relative;
   border: 1px solid rgba(255, 255, 255, 0.7);
-  background: linear-gradient(165deg, #eaf2f6 0%, #d7e6ef 42%, #d4e2cf 100%);
+  background:
+    radial-gradient(120% 90% at 50% 40%, rgba(255, 252, 245, 0.35), transparent 70%),
+    linear-gradient(165deg, rgba(234, 242, 246, 0.55) 0%, rgba(215, 230, 239, 0.4) 45%, rgba(212, 226, 207, 0.35) 100%);
   display: flex;
   flex-direction: column;
-}
-
-.week-map .map-wrap {
-  flex: 1;
-  min-height: 0;
-  margin: 0;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-}
-
-.week-map .map-canvas {
-  min-height: 0;
-  height: 100%;
 }
 
 .map-tag {
@@ -619,6 +607,64 @@ button {
   font-weight: 700;
   opacity: 0.8;
   pointer-events: none;
+}
+
+.stylized-map {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.stylized-map-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.stylized-map .map-pin:focus-visible {
+  outline: 2px solid var(--navy);
+  outline-offset: 2px;
+}
+
+.stylized-map .map-pin.is-selected path {
+  filter: drop-shadow(0 1px 2px rgba(26, 47, 74, 0.25));
+}
+
+.map-chrome {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.map-zoom {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: rgba(255, 252, 245, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(26, 47, 74, 0.08);
+}
+
+.map-zoom span {
+  width: 28px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--navy);
+  opacity: 0.7;
+  border-bottom: 1px solid rgba(26, 47, 74, 0.08);
+}
+
+.map-zoom span:last-child {
+  border-bottom: none;
 }
 
 .map-wrap {

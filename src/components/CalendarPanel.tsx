@@ -11,7 +11,7 @@ import {
 } from "@/lib/dates";
 import { PLACES } from "@/lib/places";
 import type { UserEvent } from "@/lib/types";
-import { HkMap } from "./HkMap";
+import { StylizedHkMap } from "./StylizedHkMap";
 
 const WEEKDAY_HEADS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -23,7 +23,6 @@ export function CalendarPanel({
   selectedKey,
   onSelectDay,
   events,
-  mapsApiKey,
   mapPlaceIds,
   onSelectPlace,
   featuredId,
@@ -33,6 +32,7 @@ export function CalendarPanel({
   selectedKey: string;
   onSelectDay: (key: string) => void;
   events: UserEvent[];
+  /** @deprecated Google Maps dropped for stylized weekly map */
   mapsApiKey?: string;
   mapPlaceIds: string[];
   onSelectPlace: (id: string) => void;
@@ -94,7 +94,6 @@ export function CalendarPanel({
   const mapPlaces = mapPlaceIds
     .map((id) => PLACES.find((p) => p.id === id))
     .filter(Boolean) as typeof PLACES;
-  const hasMap = Boolean(mapsApiKey?.trim()) && mode === "weekly";
 
   return (
     <section className={`panel panel-left ${mode === "monthly" ? "is-monthly" : "is-weekly"}`}>
@@ -125,54 +124,35 @@ export function CalendarPanel({
         </div>
 
         {mode === "weekly" && (
-          <>
-            <div className="week-strip" role="group" aria-label="Days this week">
-              {week.map((d) => {
-                const key = formatKey(d);
-                const sel = key === selectedKey;
-                const has = eventDates.has(key);
-                const label = d.toLocaleString("en-HK", {
-                  weekday: "long",
-                  day: "numeric",
-                  month: "long",
-                });
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    className={`week-day${sel ? " sel" : ""}`}
-                    aria-pressed={sel}
-                    aria-current={sel ? "date" : undefined}
-                    aria-label={label}
-                    onClick={() => onSelectDay(key)}
-                  >
-                    <span aria-hidden="true">{dayShort(d)}</span>
-                    <span className="n" aria-hidden="true">
-                      {d.getDate()}
-                    </span>
-                    {has ? <span className="dot" aria-hidden="true" /> : null}
-                  </button>
-                );
-              })}
-            </div>
-            {!hasMap && (
-              <>
-                <p className="map-missing">Map hidden until Maps key is set</p>
-                <div className="day-events week-day-events">
-                  <h2 className="day-events-heading">{selectedNice} · your day</h2>
-                  {dayEvents.length === 0 && (
-                    <p className="empty-day">No plans yet — pick a suggestion.</p>
-                  )}
-                  {dayEvents.map((ev) => (
-                    <div key={ev.id} className="event-row">
-                      <span className="t">{ev.note || "—"}</span>
-                      <span>{ev.title}</span>
-                    </div>
-                  ))}
-                </div>
-              </>
-            )}
-          </>
+          <div className="week-strip" role="group" aria-label="Days this week">
+            {week.map((d) => {
+              const key = formatKey(d);
+              const sel = key === selectedKey;
+              const has = eventDates.has(key);
+              const label = d.toLocaleString("en-HK", {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+              });
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  className={`week-day${sel ? " sel" : ""}`}
+                  aria-pressed={sel}
+                  aria-current={sel ? "date" : undefined}
+                  aria-label={label}
+                  onClick={() => onSelectDay(key)}
+                >
+                  <span aria-hidden="true">{dayShort(d)}</span>
+                  <span className="n" aria-hidden="true">
+                    {d.getDate()}
+                  </span>
+                  {has ? <span className="dot" aria-hidden="true" /> : null}
+                </button>
+              );
+            })}
+          </div>
         )}
 
         {mode === "monthly" && (
@@ -241,14 +221,13 @@ export function CalendarPanel({
         )}
       </div>
 
-      {hasMap && (
+      {mode === "weekly" && (
         <div className="week-map">
           <span className="map-tag">This week on the map</span>
-          <HkMap
+          <StylizedHkMap
             places={mapPlaces.length ? mapPlaces : PLACES.slice(0, 6)}
             selectedId={featuredId ?? null}
             onSelect={onSelectPlace}
-            apiKey={mapsApiKey}
           />
         </div>
       )}
