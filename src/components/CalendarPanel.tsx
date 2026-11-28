@@ -26,6 +26,7 @@ export function CalendarPanel({
   mapsApiKey,
   mapPlaceIds,
   onSelectPlace,
+  featuredId,
 }: {
   mode: CalMode;
   onMode: (m: CalMode) => void;
@@ -35,6 +36,7 @@ export function CalendarPanel({
   mapsApiKey?: string;
   mapPlaceIds: string[];
   onSelectPlace: (id: string) => void;
+  featuredId?: string;
 }) {
   const selected = parseKey(selectedKey);
   const week = weekDays(selected);
@@ -50,6 +52,12 @@ export function CalendarPanel({
 
   const weekRange = `${week[0].getDate()}–${week[6].getDate()} ${week[0].toLocaleString("en-HK", { month: "short" })}`;
   const selectedNice = selected.toLocaleString("en-HK", { weekday: "short", day: "numeric" });
+  const selectedFull = selected.toLocaleString("en-HK", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
 
   const title = mode === "weekly" ? "This week" : monthLabel(year, month);
   const sub =
@@ -100,6 +108,7 @@ export function CalendarPanel({
             <button
               type="button"
               className={mode === "weekly" ? "on" : undefined}
+              aria-pressed={mode === "weekly"}
               onClick={() => onMode("weekly")}
             >
               Weekly
@@ -107,6 +116,7 @@ export function CalendarPanel({
             <button
               type="button"
               className={mode === "monthly" ? "on" : undefined}
+              aria-pressed={mode === "monthly"}
               onClick={() => onMode("monthly")}
             >
               Monthly
@@ -116,39 +126,51 @@ export function CalendarPanel({
 
         {mode === "weekly" && (
           <>
-            <div className="week-strip" role="list">
+            <div className="week-strip" role="group" aria-label="Days this week">
               {week.map((d) => {
                 const key = formatKey(d);
                 const sel = key === selectedKey;
                 const has = eventDates.has(key);
+                const label = d.toLocaleString("en-HK", {
+                  weekday: "long",
+                  day: "numeric",
+                  month: "long",
+                });
                 return (
                   <button
                     key={key}
                     type="button"
-                    role="listitem"
                     className={`week-day${sel ? " sel" : ""}`}
+                    aria-pressed={sel}
+                    aria-current={sel ? "date" : undefined}
+                    aria-label={label}
                     onClick={() => onSelectDay(key)}
                   >
-                    <span>{dayShort(d)}</span>
-                    <span className="n">{d.getDate()}</span>
-                    {has ? <span className="dot" aria-hidden /> : null}
+                    <span aria-hidden="true">{dayShort(d)}</span>
+                    <span className="n" aria-hidden="true">
+                      {d.getDate()}
+                    </span>
+                    {has ? <span className="dot" aria-hidden="true" /> : null}
                   </button>
                 );
               })}
             </div>
             {!hasMap && (
-              <div className="day-events week-day-events">
-                <h3>{selectedNice} · your day</h3>
-                {dayEvents.length === 0 && (
-                  <p className="empty-day">No plans yet — pick a suggestion.</p>
-                )}
-                {dayEvents.map((ev) => (
-                  <div key={ev.id} className="event-row">
-                    <span className="t">{ev.note || "—"}</span>
-                    <span>{ev.title}</span>
-                  </div>
-                ))}
-              </div>
+              <>
+                <p className="map-missing">Map hidden until Maps key is set</p>
+                <div className="day-events week-day-events">
+                  <h2 className="day-events-heading">{selectedNice} · your day</h2>
+                  {dayEvents.length === 0 && (
+                    <p className="empty-day">No plans yet — pick a suggestion.</p>
+                  )}
+                  {dayEvents.map((ev) => (
+                    <div key={ev.id} className="event-row">
+                      <span className="t">{ev.note || "—"}</span>
+                      <span>{ev.title}</span>
+                    </div>
+                  ))}
+                </div>
+              </>
             )}
           </>
         )}
@@ -158,10 +180,20 @@ export function CalendarPanel({
             <div className="cal-row month-nav">
               <div className="month-name">{monthLabel(year, month)}</div>
               <div className="month-arrows">
-                <button type="button" className="ob-chip tiny" onClick={() => shiftMonth(-1)} aria-label="Previous month">
+                <button
+                  type="button"
+                  className="ob-chip tiny"
+                  onClick={() => shiftMonth(-1)}
+                  aria-label="Previous month"
+                >
                   ‹
                 </button>
-                <button type="button" className="ob-chip tiny" onClick={() => shiftMonth(1)} aria-label="Next month">
+                <button
+                  type="button"
+                  className="ob-chip tiny"
+                  onClick={() => shiftMonth(1)}
+                  aria-label="Next month"
+                >
                   ›
                 </button>
               </div>
@@ -178,16 +210,25 @@ export function CalendarPanel({
                     key={c.key + String(c.inMonth)}
                     type="button"
                     className={`mc${!c.inMonth ? " muted" : ""}${c.key === selectedKey ? " sel" : ""}`}
+                    aria-pressed={c.key === selectedKey}
+                    aria-current={c.key === selectedKey ? "date" : undefined}
+                    aria-label={parseKey(c.key).toLocaleString("en-HK", {
+                      weekday: "long",
+                      day: "numeric",
+                      month: "long",
+                      year: "numeric",
+                    })}
                     onClick={() => onSelectDay(c.key)}
                   >
-                    {c.day}
-                    {eventDates.has(c.key) ? <span className="dot" aria-hidden /> : null}
+                    <span aria-hidden="true">{c.day}</span>
+                    {eventDates.has(c.key) ? <span className="dot" aria-hidden="true" /> : null}
                   </button>
                 ) : null,
               )}
             </div>
             <div className="day-events">
-              <h3>{selectedNice} · your day</h3>
+              <h2 className="day-events-heading">{selectedNice} · your day</h2>
+              <p className="sr-only">Selected {selectedFull}</p>
               {dayEvents.length === 0 && <p className="empty-day">No plans yet — pick a suggestion.</p>}
               {dayEvents.map((ev) => (
                 <div key={ev.id} className="event-row">
@@ -205,7 +246,7 @@ export function CalendarPanel({
           <span className="map-tag">This week on the map</span>
           <HkMap
             places={mapPlaces.length ? mapPlaces : PLACES.slice(0, 6)}
-            selectedId={null}
+            selectedId={featuredId ?? null}
             onSelect={onSelectPlace}
             apiKey={mapsApiKey}
           />

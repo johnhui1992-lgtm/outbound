@@ -30,10 +30,10 @@ NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=your_key_here
 
 ## Single-page home
 
-- **Left** — Weekly (week strip + map) ↔ Monthly (month grid + day list, no map)
-- **Right** — Suggested for selected day + Places in HK (search / filter / hearts)
-- **Header** — OutBound wordmark + Son / This Sat / Prefs chips (Prefs overlay)
-- **Packing** — Water, Snacks, Wipes + weather
-- Prefs / Been / events persist in `localStorage`
+- **Left** — Weekly (week strip + map or day agenda) ↔ Monthly (month grid + day list, no map)
+- **Right** — Suggested for selected day + Places in HK (search / filter / Been + Add to day)
+- **Header** — OutBound wordmark + Age dial chip / This Sat / Prefs (Prefs overlay with ± age)
+- **Packing** — Water, Snacks, Wipes (icons) + Featured/day packing hint
+- Prefs / Been / events persist in `localStorage`; mode/day/place/prefs sync to the URL
 
-Desktop-first cream glass on a scenic HK beach background.
+Desktop-first cream glass on a scenic HK beach background. Without a Maps key, weekly shows a one-line map note and the day agenda.

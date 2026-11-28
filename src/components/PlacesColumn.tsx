@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { parseKey } from "@/lib/dates";
 import { filterPlaces, PLACES, shuffle, TYPE_LABELS } from "@/lib/places";
 import type { Place, PlaceType, Prefs } from "@/lib/types";
-import { FilterIcon, HeartIcon, SearchIcon } from "./Icons";
+import { BeenIcon, FilterIcon, SearchIcon } from "./Icons";
 
 type SuggestChip = "short" | "harbour-hike" | "seasonal" | "more";
 
@@ -34,12 +34,16 @@ export function PlacesColumn({
   onToggleBeen,
   featuredId,
   onFeaturedChange,
+  onAddToDay,
+  dayHasPlace,
 }: {
   prefs: Prefs;
   selectedKey: string;
   onToggleBeen: (id: string) => void;
   featuredId: string;
   onFeaturedChange: (id: string) => void;
+  onAddToDay: (place: Place) => void;
+  dayHasPlace: (placeId: string) => boolean;
 }) {
   const [chip, setChip] = useState<SuggestChip>("short");
   const [query, setQuery] = useState("");
@@ -50,6 +54,7 @@ export function PlacesColumn({
 
   const selected = parseKey(selectedKey);
   const dayLabel = selected.toLocaleString("en-HK", { weekday: "short", day: "numeric" });
+  const dayLong = selected.toLocaleString("en-HK", { weekday: "long" });
 
   const types = useMemo(() => {
     if (typeFilter.length) return typeFilter;
@@ -67,43 +72,74 @@ export function PlacesColumn({
       avoidSoftPlay: prefs.avoidSoftPlay,
       query,
     });
+    // Prefer not-Been when browsing for the selected day
+    const ranked = [...base].sort((a, b) => {
+      const aBeen = prefs.beenIds.includes(a.id) ? 1 : 0;
+      const bBeen = prefs.beenIds.includes(b.id) ? 1 : 0;
+      if (aBeen !== bBeen) return aBeen - bBeen;
+      return 0;
+    });
     if (seed === 1 && !query && chip === "short") {
       const rank = new Map(LIST_ORDER.map((id, i) => [id, i]));
-      return [...base].sort((a, b) => (rank.get(a.id) ?? 99) - (rank.get(b.id) ?? 99));
+      return ranked.sort((a, b) => {
+        const aBeen = prefs.beenIds.includes(a.id) ? 1 : 0;
+        const bBeen = prefs.beenIds.includes(b.id) ? 1 : 0;
+        if (aBeen !== bBeen) return aBeen - bBeen;
+        return (rank.get(a.id) ?? 99) - (rank.get(b.id) ?? 99);
+      });
     }
-    return shuffle(base, seed);
-  }, [prefs, types, query, seed, chip]);
+    return shuffle(ranked, seed + selectedKey.length);
+  }, [prefs, types, query, seed, chip, selectedKey]);
 
   const featured =
     PLACES.find((p) => p.id === featuredId) ??
-    PLACES.find((p) => p.id === "christmas-harbour") ??
+    filtered.find((p) => !prefs.beenIds.includes(p.id)) ??
     filtered[0];
+
+  function flash(msg: string) {
+    setToast(msg);
+    window.setTimeout(() => setToast(null), 1600);
+  }
 
   function suggestAnother() {
     const pool = filterPlaces(PLACES, {
       age: prefs.childAge,
-      types: prefs.favouriteTypes,
+      types,
       districts: prefs.districts,
       avoidSoftPlay: prefs.avoidSoftPlay,
       query: "",
-    });
-    const shuffled = shuffle(pool, seed + 7);
+    }).filter((p) => !prefs.beenIds.includes(p.id));
+
+    const usable = pool.length
+      ? pool
+      : filterPlaces(PLACES, {
+          age: prefs.childAge,
+          types,
+          districts: prefs.districts,
+          avoidSoftPlay: prefs.avoidSoftPlay,
+          query: "",
+        });
+
+    const shuffled = shuffle(usable, seed + 7 + selectedKey.charCodeAt(selectedKey.length - 1));
     const next = shuffled.find((p) => p.id !== featuredId) ?? shuffled[0];
-    if (next) onFeaturedChange(next.id);
+    if (next) {
+      onFeaturedChange(next.id);
+      flash(`Suggested for ${dayLabel}: ${next.name}`);
+    } else {
+      flash("No other matches for this day");
+    }
     setSeed((s) => s + 1);
-    setToast("Suggested another");
-    window.setTimeout(() => setToast(null), 1400);
   }
 
   async function sharePlace(place: Place) {
-    const text = `OutBound pick: ${place.name} — ${place.blurb}`;
+    const packing = place.packingHint ? ` Pack: ${place.packingHint}.` : "";
+    const text = `OutBound · ${dayLong}: ${place.name} — ${place.blurb}.${packing}`;
     try {
       if (navigator.share) {
         await navigator.share({ title: place.name, text });
       } else {
         await navigator.clipboard.writeText(text);
-        setToast("Copied share text");
-        window.setTimeout(() => setToast(null), 1400);
+        flash("Copied share text");
       }
     } catch {
       /* cancelled */
@@ -114,17 +150,28 @@ export function PlacesColumn({
     setTypeFilter((prev) => (prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t]));
   }
 
+  function addPlace(place: Place) {
+    if (dayHasPlace(place.id)) {
+      flash(`Already on ${dayLabel}`);
+      return;
+    }
+    onAddToDay(place);
+    flash(`Added to ${dayLabel}`);
+  }
+
+  const featuredOnDay = featured ? dayHasPlace(featured.id) : false;
+
   return (
     <section className="panel panel-right">
       <div className="suggest">
         <p className="section-label">Suggested for {dayLabel}</p>
-        <div className="pills">
+        <div className="pills" role="group" aria-label="Suggestion filters">
           {CHIP_LABELS.map((c) => (
             <button
               key={c.id}
               type="button"
               className="pill"
-              data-on={chip === c.id}
+              aria-pressed={chip === c.id}
               onClick={() => {
                 setChip(c.id);
                 setTypeFilter([]);
@@ -147,7 +194,7 @@ export function PlacesColumn({
                 onClick={() => onFeaturedChange(place.id)}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={place.thumb} alt="" />
+                <img src={place.thumb} alt="" width={44} height={44} />
                 <div>
                   <strong>{m.title}</strong>
                   <span>{m.meta}</span>
@@ -164,12 +211,22 @@ export function PlacesColumn({
               backgroundImage: `linear-gradient(120deg, rgba(26,47,74,0.55), rgba(26,47,74,0.25)), url(${featured.thumb})`,
             }}
           >
-            <span className="featured-tag">FEATURED</span>
-            <h3>{featured.name.replace(/ walk$/i, "").replace(/^Christmas harbour lights.*/, "Christmas harbour lights")}</h3>
+            <h2>{featured.name.replace(/ walk$/i, "").replace(/^Christmas harbour lights.*/, "Christmas harbour lights")}</h2>
             <p>{featured.blurb}</p>
+            {featured.packingHint && (
+              <p className="featured-pack">Pack: {featured.packingHint}</p>
+            )}
             <div className="featured-actions">
-              <button type="button" className="feat-btn" onClick={suggestAnother}>
-                💡 Suggest another
+              <button type="button" className="feat-btn feat-btn-accent" onClick={suggestAnother}>
+                Suggest another
+              </button>
+              <button
+                type="button"
+                className="feat-btn"
+                onClick={() => addPlace(featured)}
+                disabled={featuredOnDay}
+              >
+                {featuredOnDay ? `On ${dayLabel}` : `Add to ${dayLabel}`}
               </button>
               <button type="button" className="feat-btn" onClick={() => sharePlace(featured)}>
                 Share
@@ -177,7 +234,9 @@ export function PlacesColumn({
             </div>
           </div>
         )}
-        {toast && <p className="toast">{toast}</p>}
+        <p className="toast" role="status" aria-live="polite" aria-atomic="true">
+          {toast ?? ""}
+        </p>
       </div>
 
       <div className="list-wrap">
@@ -185,6 +244,9 @@ export function PlacesColumn({
         <div className="search-row">
           <SearchIcon />
           <input
+            name="place-search"
+            autoComplete="off"
+            spellCheck={false}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search places, beaches, hikes, views…"
@@ -201,13 +263,13 @@ export function PlacesColumn({
           </button>
         </div>
         {showFilters && (
-          <div className="filter-pills">
+          <div className="filter-pills" role="group" aria-label="Place types">
             {(["harbour", "hike", "park", "seasonal", "beach"] as PlaceType[]).map((t) => (
               <button
                 key={t}
                 type="button"
                 className="pill"
-                data-on={typeFilter.includes(t)}
+                aria-pressed={typeFilter.includes(t)}
                 onClick={() => toggleType(t)}
               >
                 {TYPE_LABELS[t]}
@@ -218,25 +280,51 @@ export function PlacesColumn({
         <div className="place-list">
           {filtered.length === 0 && <div className="empty">No places match — try another chip.</div>}
           {filtered.slice(0, 12).map((place) => {
-            const liked = prefs.beenIds.includes(place.id);
+            const been = prefs.beenIds.includes(place.id);
+            const onDay = dayHasPlace(place.id);
             return (
               <div key={place.id} className="place-row">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img className="place-thumb" src={place.thumb} alt="" />
+                <button
+                  type="button"
+                  className="place-thumb-btn"
+                  onClick={() => onFeaturedChange(place.id)}
+                  aria-label={`Feature ${place.name}`}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    className="place-thumb"
+                    src={place.thumb}
+                    alt=""
+                    width={70}
+                    height={50}
+                    loading="lazy"
+                  />
+                </button>
                 <div className="place-meta">
                   <h3>
                     {place.name} <span className="type">{TYPE_LABELS[place.type]}</span>
                   </h3>
                   <p>{place.blurb}</p>
+                  <div className="place-row-actions">
+                    <button
+                      type="button"
+                      className="text-btn"
+                      onClick={() => addPlace(place)}
+                      disabled={onDay}
+                    >
+                      {onDay ? `On ${dayLabel}` : `Add to ${dayLabel}`}
+                    </button>
+                  </div>
                 </div>
                 <button
                   type="button"
-                  className="icon-btn"
-                  aria-pressed={liked}
-                  aria-label={liked ? "Unmark been" : "Mark been"}
+                  className={`been-btn${been ? " on" : ""}`}
+                  aria-pressed={been}
+                  aria-label={been ? `Unmark Been: ${place.name}` : `Mark Been: ${place.name}`}
                   onClick={() => onToggleBeen(place.id)}
                 >
-                  <HeartIcon filled={liked} />
+                  <BeenIcon filled={been} />
+                  <span>Been</span>
                 </button>
               </div>
             );
