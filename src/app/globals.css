@@ -628,8 +628,8 @@ button {
   pointer-events: none;
   user-select: none;
   /* Soft overlay — beach/skyline reads through transparent water + soft land */
-  opacity: 0.78;
-  filter: saturate(1.06) contrast(1.04);
+  opacity: 0.88;
+  filter: saturate(1.08) contrast(1.08);
 }
 
 .stylized-map-svg {

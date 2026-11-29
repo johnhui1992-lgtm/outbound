@@ -3,12 +3,9 @@ import { PLACES } from "./places";
 
 const PLACES_BASE = "https://places.googleapis.com/v1";
 
+/** Server-only. Never expose via client props or NEXT_PUBLIC_*. */
 export function getGoogleMapsApiKey(): string {
-  return (
-    process.env.GOOGLE_MAPS_API_KEY?.trim() ||
-    process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY?.trim() ||
-    ""
-  );
+  return process.env.GOOGLE_MAPS_API_KEY?.trim() || "";
 }
 
 type TextPlace = {
@@ -185,14 +182,19 @@ export async function searchPlacesGoogle(query: string): Promise<Place[]> {
   });
 }
 
+const PHOTO_NAME_RE = /^places\/[A-Za-z0-9_-]+\/photos\/[A-Za-z0-9_-]+$/;
+
 export async function fetchPlacePhoto(
   photoName: string,
   maxPx = 400,
 ): Promise<{ body: ArrayBuffer; contentType: string } | null> {
   const apiKey = getGoogleMapsApiKey();
-  if (!apiKey || !photoName.startsWith("places/")) return null;
-  const url = `${PLACES_BASE}/${photoName}/media?maxHeightPx=${maxPx}&maxWidthPx=${maxPx}&key=${encodeURIComponent(apiKey)}`;
-  const res = await fetch(url, { redirect: "follow" });
+  if (!apiKey || !PHOTO_NAME_RE.test(photoName)) return null;
+  const url = `${PLACES_BASE}/${photoName}/media?maxHeightPx=${maxPx}&maxWidthPx=${maxPx}`;
+  const res = await fetch(url, {
+    redirect: "follow",
+    headers: { "X-Goog-Api-Key": apiKey },
+  });
   if (!res.ok) return null;
   const contentType = res.headers.get("content-type") || "image/jpeg";
   const body = await res.arrayBuffer();

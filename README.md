@@ -16,11 +16,11 @@ Open [http://localhost:3000](http://localhost:3000).
 
 | Env | Purpose |
 | --- | --- |
-| `GOOGLE_MAPS_API_KEY` | Server-only. Powers `GET /api/places` (Places API New `searchText`, zh-HK) and `GET /api/places/photo` (photo media proxy). |
+| `GOOGLE_MAPS_API_KEY` | **Server-only.** Powers `GET /api/places` (Places API New `searchText`, zh-HK) and `GET /api/places/photo` (photo media proxy). Never passed to client components or `NEXT_PUBLIC_*`. |
 
 **Enable in Google Cloud:** Places API (New). Restrict the key to server use (not Maps JavaScript in the browser).
 
-**Cursor publish:** bind app secret `GOOGLE_MAPS_API_KEY` (Cursor refuses `NEXT_PUBLIC_*` secret names). Without the key the UI still works on seed places and shows a graceful note.
+**Cursor publish:** bind app secret `GOOGLE_MAPS_API_KEY`. Without the key the UI still works on seed places and shows a graceful note.
 
 ### Weekly map
 

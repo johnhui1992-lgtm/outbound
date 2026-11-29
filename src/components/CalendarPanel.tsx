@@ -33,8 +33,6 @@ export function CalendarPanel({
   selectedKey: string;
   onSelectDay: (key: string) => void;
   events: UserEvent[];
-  /** @deprecated Google Maps dropped for stylized weekly map */
-  mapsApiKey?: string;
   mapPlaceIds: string[];
   mapPlaces?: Place[];
   onSelectPlace: (id: string) => void;

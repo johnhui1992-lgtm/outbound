@@ -6,12 +6,42 @@ import { placePrimaryName } from "@/lib/places";
 /** Teal / burnt orange / sage — style ref */
 const PIN_COLORS = ["#2a9d9a", "#c46a3a", "#7a8f5a"] as const;
 
-const REGION_LABELS: { text: string; x: number; y: number; size?: number }[] = [
-  { text: "LANTAU ISLAND", x: 20, y: 58, size: 1.9 },
-  { text: "KOWLOON", x: 52, y: 34, size: 2.2 },
-  { text: "HONG KONG", x: 54, y: 62, size: 2.4 },
-  { text: "Stanley", x: 62, y: 78, size: 2.0 },
-  { text: "Shek O", x: 78, y: 72, size: 2.0 },
+const REGION_LABELS: { text: string; x: number; y: number; size?: number; weight?: number }[] = [
+  { text: "LANTAU ISLAND", x: 22, y: 58, size: 1.85 },
+  { text: "KOWLOON", x: 52, y: 33, size: 2.15 },
+  { text: "HONG KONG", x: 54, y: 60, size: 2.45, weight: 750 },
+  { text: "Victoria Harbour", x: 58, y: 48, size: 1.85 },
+  { text: "Stanley", x: 62, y: 78, size: 1.95 },
+  { text: "Shek O Beach", x: 78, y: 70, size: 1.85 },
+];
+
+/** Extra road strokes in viewBox space (match circled ref density). */
+const ROAD_PATHS: string[] = [
+  // Kowloon grid
+  "M 46 30 L 50 32 L 54 34 L 58 36",
+  "M 48 28 L 52 30 L 56 32 L 60 35",
+  "M 50 36 L 53 34 L 56 33 L 59 32",
+  "M 45 34 L 49 36 L 53 38",
+  // Harbour / cross
+  "M 50 42 L 52 45 L 54 48 L 56 50",
+  "M 48 46 L 52 47 L 56 48 L 60 49",
+  // HK Island north
+  "M 46 55 L 50 56 L 55 57 L 60 58 L 65 59",
+  "M 48 58 L 52 59 L 57 60 L 62 61",
+  // Island south / Stanley
+  "M 52 64 L 56 68 L 60 72 L 63 76",
+  "M 55 66 L 58 70 L 61 74",
+  // Shek O
+  "M 64 62 L 70 64 L 75 67 L 79 70",
+  "M 66 66 L 72 68 L 77 71",
+  // Lantau
+  "M 14 52 L 18 50 L 24 48 L 30 47",
+  "M 16 56 L 22 54 L 28 52",
+  "M 18 60 L 24 58 L 30 56",
+  // NT spine
+  "M 42 18 L 48 22 L 52 26 L 55 30",
+  "M 50 16 L 54 20 L 58 24 L 60 28",
+  "M 58 20 L 62 24 L 66 28",
 ];
 
 function project(lat: number, lng: number): { x: number; y: number } {
@@ -24,27 +54,37 @@ function project(lat: number, lng: number): { x: number; y: number } {
 }
 
 function shortLabel(place: Place): string {
+  if (place.id === "christmas-harbour" || place.id === "avenue-of-stars") {
+    return "Victoria Harbour";
+  }
+  if (place.id === "shek-o-beach") return "Shek O Beach";
+  if (place.id === "stanley-promenade") return "Stanley";
+  if (place.id === "repulse-bay") return "Repulse Bay";
+
   const primary = placePrimaryName(place);
-  // Prefer short English location tags for map when Chinese is long
   if (/[\u4e00-\u9fff]/.test(primary) && primary.length > 4) {
     const en = place.name
       .replace(/ Beach$/, "")
       .replace(/ Promenade$/, "")
-      .replace(/^Christmas harbour lights.*/, "Victoria Harbour")
-      .replace(/^Avenue of Stars$/, "Victoria Harbour");
-    return en.length > 16 ? `${en.slice(0, 14)}…` : en;
+      .replace(/^Christmas harbour lights.*/, "Victoria Harbour");
+    return en.length > 18 ? `${en.slice(0, 16)}…` : en;
   }
   const name = primary
     .replace(/ Beach$/, "")
     .replace(/ Park$/, "")
     .replace(/ Promenade$/, "")
     .replace(/^Christmas harbour lights.*/, "Victoria Harbour");
-  return name.length > 16 ? `${name.slice(0, 14)}…` : name;
+  return name.length > 18 ? `${name.slice(0, 16)}…` : name;
 }
 
-function pickSpread(places: Place[], limit = 4): Place[] {
+function pickSpread(places: Place[], limit = 3): Place[] {
+  const preferred = ["avenue-of-stars", "christmas-harbour", "shek-o-beach", "stanley-promenade", "high-west"];
+  const ordered = [
+    ...preferred.map((id) => places.find((p) => p.id === id)).filter(Boolean) as Place[],
+    ...places.filter((p) => !preferred.includes(p.id)),
+  ];
   const picked: Place[] = [];
-  for (const p of places) {
+  for (const p of ordered) {
     const pos = project(p.lat, p.lng);
     const tooClose = picked.some((q) => {
       const o = project(q.lat, q.lng);
@@ -71,7 +111,7 @@ export function StylizedHkMap({
     ...(selectedId ? places.filter((p) => p.id === selectedId) : []),
     ...places.filter((p) => p.id !== selectedId),
   ];
-  const shown = pickSpread(ordered, 4);
+  const shown = pickSpread(ordered, 3);
 
   return (
     <div className="stylized-map" role="img" aria-label="This week on a stylized Hong Kong map">
@@ -92,7 +132,20 @@ export function StylizedHkMap({
           </filter>
         </defs>
 
-        <g fill="rgba(26,47,74,0.45)" fontFamily="var(--font-ui), Manrope, sans-serif" fontWeight="700">
+        <g
+          fill="none"
+          stroke="rgba(255,252,245,0.55)"
+          strokeWidth="0.28"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          opacity="0.9"
+        >
+          {ROAD_PATHS.map((d) => (
+            <path key={d} d={d} />
+          ))}
+        </g>
+
+        <g fill="rgba(26,47,74,0.48)" fontFamily="var(--font-ui), Manrope, sans-serif" fontWeight="700">
           {REGION_LABELS.map((l) => (
             <text
               key={l.text}
@@ -100,7 +153,10 @@ export function StylizedHkMap({
               y={l.y}
               textAnchor="middle"
               fontSize={l.size ?? 2.1}
-              letterSpacing={/[A-Z]/.test(l.text) && l.text === l.text.toUpperCase() ? "0.12" : "0.02"}
+              fontWeight={l.weight ?? 700}
+              letterSpacing={
+                /[A-Z]/.test(l.text) && l.text === l.text.toUpperCase() ? "0.12" : "0.02"
+              }
             >
               {l.text}
             </text>
@@ -151,7 +207,7 @@ export function StylizedHkMap({
                 y={y + 0.35}
                 textAnchor={labelLeft ? "end" : "start"}
                 fill="#1a2f4a"
-                fontSize="2.35"
+                fontSize="2.2"
                 fontWeight="650"
                 fontFamily="var(--font-ui), Manrope, sans-serif"
                 style={{ pointerEvents: "none" }}

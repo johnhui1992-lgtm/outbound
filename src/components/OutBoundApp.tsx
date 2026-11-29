@@ -64,7 +64,7 @@ function readUrlState(): {
   };
 }
 
-export function OutBoundApp({ mapsApiKey = "" }: { mapsApiKey?: string }) {
+export function OutBoundApp() {
   const [ready, setReady] = useState(false);
   const [prefs, setPrefs] = useState<Prefs | null>(null);
   const [events, setEvents] = useState<UserEvent[]>([]);
@@ -283,7 +283,6 @@ export function OutBoundApp({ mapsApiKey = "" }: { mapsApiKey?: string }) {
             selectedKey={selectedKey}
             onSelectDay={setSelectedKey}
             events={events}
-            mapsApiKey={mapsApiKey}
             mapPlaceIds={mapPlaceIds}
             mapPlaces={mapPlaces}
             onSelectPlace={setFeaturedId}
