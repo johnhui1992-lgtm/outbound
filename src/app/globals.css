@@ -907,7 +907,8 @@ body {
   flex-direction: column;
   align-items: stretch;
   justify-content: flex-start;
-  padding: 0.18rem 0.2rem 0.22rem;
+  /* F2 topleft — inset padding so date isn't flush to the corner */
+  padding: 0.32rem 0.22rem 0.28rem 0.34rem;
   font: inherit;
   color: inherit;
   cursor: pointer;
@@ -942,9 +943,11 @@ body {
   background: rgba(255, 255, 255, 0.82);
 }
 
-/* F2 — date top-right; bold centered count in condensed Oswald */
+/* F2 topleft — date top-left inset; bold centered count in condensed Oswald */
 .month-day-num {
-  align-self: flex-end;
+  align-self: flex-start;
+  margin-top: 0.06rem;
+  margin-left: 0.08rem;
   font-variant-numeric: tabular-nums;
   font-weight: 650;
   font-size: 0.62rem;
