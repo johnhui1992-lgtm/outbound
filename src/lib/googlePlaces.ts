@@ -70,7 +70,7 @@ export async function getPlacesCatalog(): Promise<PlacesCatalogResult> {
     return {
       places: PLACES,
       source: "seed",
-      note: "Google Places off — add GOOGLE_MAPS_API_KEY (enable Places API New).",
+      note: "Google Places off — add a server Places key (Places API New).",
     };
   }
 
