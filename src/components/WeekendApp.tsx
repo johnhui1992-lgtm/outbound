@@ -2,12 +2,19 @@
 
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import {
+  WEEKDAY_LABELS,
+  addMonths,
   formatDayMonth,
-  formatLongDate,
+  formatMonthShort,
+  formatMonthUpper,
+  formatMonthYear,
   formatWeekday,
+  monthGrid,
   nextSaturday,
+  parseDateKey,
+  sameMonth,
+  startOfMonth,
   toDateKey,
-  weekDays,
 } from "@/lib/dates";
 import {
   ALL_DISTRICTS,
@@ -76,6 +83,7 @@ export default function WeekendApp() {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [place, setPlace] = useState<Place | null>(null);
   const [selectedDate, setSelectedDate] = useState(() => toDateKey(nextSaturday()));
+  const [viewMonth, setViewMonth] = useState(() => startOfMonth(nextSaturday()));
   const [category, setCategory] = useState<CategoryFilter>("more");
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -102,12 +110,28 @@ export default function WeekendApp() {
     return () => window.clearTimeout(t);
   }, [toast]);
 
-  const week = useMemo(() => weekDays(nextSaturday()), []);
+  const cells = useMemo(() => monthGrid(viewMonth), [viewMonth]);
+
+  const monthEvents = useMemo(() => {
+    return events
+      .filter((e) => sameMonth(parseDateKey(e.date), viewMonth))
+      .slice()
+      .sort((a, b) => a.date.localeCompare(b.date));
+  }, [events, viewMonth]);
 
   const matched = useMemo(
     () => filterPlaces(age, prefs, category),
     [age, prefs, category],
   );
+
+  const shiftMonth = (delta: number) => {
+    const next = addMonths(viewMonth, delta);
+    setViewMonth(next);
+    const selected = parseDateKey(selectedDate);
+    if (!sameMonth(selected, next)) {
+      setSelectedDate(toDateKey(next));
+    }
+  };
 
   const suggestAnother = useCallback(() => {
     const next = pickSuggestion(age, prefs, category, place?.id, Date.now());
@@ -255,68 +279,88 @@ export default function WeekendApp() {
           <h2 id="cal-heading" className="panel-title">
             Family calendar
           </h2>
-          <p className="panel-lede">
-            {formatLongDate(new Date(selectedDate + "T12:00:00"))} — add the featured place.
-          </p>
-          <ul className="week-strip" role="list">
-            {week.map((d) => {
-              const key = toDateKey(d);
-              const selected = key === selectedDate;
-              const ev = eventForDay(key);
+          <p className="panel-lede">Pick a day, then add the featured place.</p>
+
+          <div className="month-nav">
+            <button
+              type="button"
+              className="month-btn"
+              aria-label={`Previous month, ${formatMonthYear(addMonths(viewMonth, -1))}`}
+              onClick={() => shiftMonth(-1)}
+            >
+              ‹ {formatMonthShort(addMonths(viewMonth, -1))}
+            </button>
+            <h3 className="month-label">{formatMonthYear(viewMonth)}</h3>
+            <button
+              type="button"
+              className="month-btn is-future"
+              aria-label={`Next month, ${formatMonthYear(addMonths(viewMonth, 1))}`}
+              onClick={() => shiftMonth(1)}
+            >
+              {formatMonthShort(addMonths(viewMonth, 1))} ›
+            </button>
+          </div>
+
+          <div className="month-grid" role="grid" aria-label={formatMonthYear(viewMonth)}>
+            {WEEKDAY_LABELS.map((label) => (
+              <div key={label} className="month-dow" role="columnheader">
+                {label}
+              </div>
+            ))}
+            {cells.map((cell) => {
+              const ev = eventForDay(cell.key);
               const evPlace = ev ? getPlace(ev.placeId) : undefined;
+              const selected = cell.key === selectedDate;
               return (
-                <li key={key}>
-                  <button
-                    type="button"
-                    className={`day-chip${selected ? " is-selected" : ""}${ev ? " has-event" : ""}`}
-                    aria-pressed={selected}
-                    aria-label={`${formatWeekday(d)} ${formatDayMonth(d)}${evPlace ? `, planned: ${evPlace.name}` : ""}`}
-                    onClick={() => setSelectedDate(key)}
-                  >
-                    <span className="day-wd">{formatWeekday(d)}</span>
-                    <span className="day-num">{formatDayMonth(d)}</span>
-                    {evPlace ? (
-                      <span className="day-plan">{evPlace.nameZh}</span>
-                    ) : (
-                      <span className="day-plan day-plan--empty">—</span>
-                    )}
-                  </button>
-                </li>
+                <button
+                  key={cell.key}
+                  type="button"
+                  role="gridcell"
+                  className={`month-day${!cell.inMonth ? " is-muted" : ""}${ev ? " has-event" : ""}${selected ? " is-selected" : ""}`}
+                  aria-selected={selected}
+                  aria-label={`${formatWeekday(cell.date)} ${formatDayMonth(cell.date)}${evPlace ? `, planned: ${evPlace.name}` : ""}`}
+                  onClick={() => {
+                    setSelectedDate(cell.key);
+                    if (!cell.inMonth) setViewMonth(startOfMonth(cell.date));
+                  }}
+                >
+                  <span className="month-day-num">{cell.date.getDate()}</span>
+                  {ev ? <span className="month-dot" aria-hidden="true" /> : null}
+                </button>
               );
             })}
-          </ul>
-          {events.length > 0 ? (
-            <ul className="event-list">
-              {events
-                .slice()
-                .sort((a, b) => a.date.localeCompare(b.date))
-                .map((ev) => {
-                  const p = getPlace(ev.placeId);
-                  if (!p) return null;
-                  return (
-                    <li key={ev.id} className="event-row">
-                      <div className="event-text min-w-0">
-                        <span className="event-date">
-                          {formatLongDate(new Date(ev.date + "T12:00:00"))}
-                        </span>
-                        <span className="event-place truncate">
-                          {p.name} · {TYPE_LABELS[p.type]}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        className="btn btn-text"
-                        aria-label={`Remove ${p.name}`}
-                        onClick={() => removeEvent(ev.id)}
-                      >
-                        Remove
-                      </button>
-                    </li>
-                  );
-                })}
+          </div>
+
+          <p className="agenda-heading">AGENDA · {formatMonthUpper(viewMonth)}</p>
+          {monthEvents.length > 0 ? (
+            <ul className="agenda-list">
+              {monthEvents.map((ev) => {
+                const p = getPlace(ev.placeId);
+                if (!p) return null;
+                const d = parseDateKey(ev.date);
+                return (
+                  <li key={ev.id} className="agenda-row">
+                    <div className="agenda-text min-w-0">
+                      <span className="agenda-name truncate">{p.name}</span>
+                      <span className="agenda-meta truncate">
+                        {formatWeekday(d)} {formatDayMonth(d)} · {TYPE_LABELS[p.type]}
+                        {p.packingHint ? ` · ${p.packingHint}` : ""}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-text"
+                      aria-label={`Remove ${p.name}`}
+                      onClick={() => removeEvent(ev.id)}
+                    >
+                      Remove
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           ) : (
-            <p className="empty-note">Nothing planned yet.</p>
+            <p className="empty-note">Nothing planned this month yet.</p>
           )}
         </section>
 

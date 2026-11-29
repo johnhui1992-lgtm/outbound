@@ -54,3 +54,52 @@ export function formatLongDate(d: Date, locale = "en-HK"): string {
     month: "long",
   }).format(d);
 }
+
+export function formatMonthYear(d: Date, locale = "en-HK"): string {
+  return new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(d);
+}
+
+/** Uppercase month label for agenda headers, e.g. DECEMBER */
+export function formatMonthUpper(d: Date, locale = "en-HK"): string {
+  return new Intl.DateTimeFormat(locale, { month: "long" }).format(d).toUpperCase();
+}
+
+export function formatMonthShort(d: Date, locale = "en-HK"): string {
+  return new Intl.DateTimeFormat(locale, { month: "short" }).format(d);
+}
+
+export function startOfMonth(d: Date): Date {
+  return new Date(d.getFullYear(), d.getMonth(), 1, 12, 0, 0, 0);
+}
+
+export function addMonths(d: Date, delta: number): Date {
+  return new Date(d.getFullYear(), d.getMonth() + delta, 1, 12, 0, 0, 0);
+}
+
+export function sameMonth(a: Date, b: Date): boolean {
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth();
+}
+
+export type MonthCell = {
+  date: Date;
+  key: string;
+  inMonth: boolean;
+};
+
+/** Monday-start month grid (6 weeks × 7 days). */
+export function monthGrid(anchor: Date): MonthCell[] {
+  const first = startOfMonth(anchor);
+  const start = startOfWeek(first);
+  return Array.from({ length: 42 }, (_, i) => {
+    const date = new Date(start);
+    date.setDate(start.getDate() + i);
+    date.setHours(12, 0, 0, 0);
+    return {
+      date,
+      key: toDateKey(date),
+      inMonth: sameMonth(date, first),
+    };
+  });
+}
+
+export const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
