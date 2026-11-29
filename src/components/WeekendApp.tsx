@@ -359,37 +359,48 @@ export default function WeekendApp() {
             })}
           </div>
 
-          <p className="agenda-heading">AGENDA · {formatMonthUpper(viewMonth)}</p>
-          {monthEvents.length > 0 ? (
-            <ul className="agenda-list">
-              {monthEvents.map((ev) => {
-                const p = getPlace(ev.placeId);
-                if (!p) return null;
-                const d = parseDateKey(ev.date);
-                return (
-                  <li key={ev.id} className="agenda-row">
-                    <div className="agenda-text min-w-0">
-                      <span className="agenda-name truncate">{p.name}</span>
-                      <span className="agenda-meta truncate">
-                        {formatWeekday(d)} {formatDayMonth(d)} · {TYPE_LABELS[p.type]}
-                        {p.packingHint ? ` · ${p.packingHint}` : ""}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn btn-text"
-                      aria-label={`Remove ${p.name}`}
-                      onClick={() => removeEvent(ev.id)}
-                    >
-                      Remove
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p className="empty-note">Nothing planned this month yet.</p>
-          )}
+          <div className="agenda-wrap">
+            <div className="agenda-sticky">
+              <p className="agenda-heading">AGENDA · {formatMonthUpper(viewMonth)}</p>
+              {monthEvents.length > 0 ? (
+                <span className="agenda-count">
+                  {monthEvents.length} {monthEvents.length === 1 ? "outing" : "outings"}
+                </span>
+              ) : null}
+            </div>
+            {monthEvents.length > 0 ? (
+              <div className="agenda-scroll">
+                <ul className="agenda-list">
+                  {monthEvents.map((ev) => {
+                    const p = getPlace(ev.placeId);
+                    if (!p) return null;
+                    const d = parseDateKey(ev.date);
+                    return (
+                      <li key={ev.id} className="agenda-row">
+                        <div className="agenda-text min-w-0">
+                          <span className="agenda-name truncate">{p.name}</span>
+                          <span className="agenda-meta truncate">
+                            {formatWeekday(d)} {formatDayMonth(d)} · {TYPE_LABELS[p.type]}
+                            {p.packingHint ? ` · ${p.packingHint}` : ""}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-text"
+                          aria-label={`Remove ${p.name}`}
+                          onClick={() => removeEvent(ev.id)}
+                        >
+                          Remove
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ) : (
+              <p className="empty-note">Nothing planned this month yet.</p>
+            )}
+          </div>
         </section>
 
         <div className="suggest-col">
