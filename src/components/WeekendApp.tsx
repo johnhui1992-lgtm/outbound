@@ -155,6 +155,7 @@ export default function WeekendApp() {
   }, [viewMonth, hydrated]);
 
   const cells = useMemo(() => monthGrid(viewMonth), [viewMonth]);
+  const weekRows = Math.max(1, Math.ceil(cells.length / 7));
 
   const monthEvents = useMemo(() => {
     return events
@@ -407,7 +408,12 @@ export default function WeekendApp() {
             </button>
           </div>
 
-          <div className="month-grid" role="grid" aria-label={formatMonthYear(viewMonth)}>
+          <div
+            className="month-grid"
+            role="grid"
+            aria-label={formatMonthYear(viewMonth)}
+            style={{ ["--week-rows" as string]: String(weekRows) }}
+          >
             {WEEKDAY_LABELS.map((label) => (
               <div key={label} className="month-dow" role="columnheader">
                 {label}

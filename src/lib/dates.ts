@@ -86,11 +86,23 @@ export type MonthCell = {
   inMonth: boolean;
 };
 
-/** Monday-start month grid (6 weeks × 7 days). */
+/**
+ * Monday-start month grid.
+ * Uses as many weeks as needed to cover the month, capped at 5
+ * (clip a 6th week when a month would otherwise need six).
+ */
 export function monthGrid(anchor: Date): MonthCell[] {
   const first = startOfMonth(anchor);
   const start = startOfWeek(first);
-  return Array.from({ length: 42 }, (_, i) => {
+  const lastOfMonth = new Date(first.getFullYear(), first.getMonth() + 1, 0, 12, 0, 0, 0);
+  const lastWeekStart = startOfWeek(lastOfMonth);
+  const end = new Date(lastWeekStart);
+  end.setDate(lastWeekStart.getDate() + 6);
+  end.setHours(12, 0, 0, 0);
+  const msPerDay = 24 * 60 * 60 * 1000;
+  const daysNeeded = Math.round((end.getTime() - start.getTime()) / msPerDay) + 1;
+  const length = Math.min(Math.max(daysNeeded, 7), 35); // 1–5 weeks
+  return Array.from({ length }, (_, i) => {
     const date = new Date(start);
     date.setDate(start.getDate() + i);
     date.setHours(12, 0, 0, 0);

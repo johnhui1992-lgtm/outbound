@@ -892,9 +892,14 @@ body {
 }
 
 .month-grid {
+  --week-row-h: 3.15rem;
+  --week-rows: 5;
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
+  /* Dow row + N equal-height week rows (cap 5) — fully visible, no clip */
+  grid-template-rows: auto repeat(var(--week-rows), var(--week-row-h));
   gap: 0.3rem;
+  align-items: stretch;
 }
 
 .month-dow {
@@ -906,8 +911,9 @@ body {
 }
 
 .month-day {
-  aspect-ratio: 1;
-  min-height: 0;
+  aspect-ratio: auto;
+  height: var(--week-row-h);
+  min-height: var(--week-row-h);
   border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.55);
   background: rgba(255, 255, 255, 0.42);
