@@ -3,7 +3,8 @@ import { DEFAULT_PREFS } from "./places";
 
 const KEYS = {
   prefs: "outbound.v2.prefs",
-  events: "outbound.v2.events",
+  /** v3 = weekend seed (two events per week: Sat + Sun) */
+  events: "outbound.v3.weekend-events",
   packing: "outbound.v2.packing",
   age: "outbound.v2.age",
 } as const;

@@ -24,6 +24,7 @@ import {
   getPlace,
   pickSuggestion,
 } from "@/lib/places";
+import { firstWeekendKey, seedAroundMonth, seedWeekendEvents } from "@/lib/seed";
 import {
   loadAge,
   loadEvents,
@@ -93,11 +94,18 @@ export default function WeekendApp() {
     const a = loadAge();
     const p = loadPrefs();
     const pk = loadPacking();
-    const ev = loadEvents();
+    const month = startOfMonth(nextSaturday());
+    let ev = loadEvents();
+    if (ev.length === 0) {
+      ev = seedAroundMonth(month);
+      saveEvents(ev);
+    }
     setAge(a);
     setPrefs(p);
     setPacking(pk);
     setEvents(ev);
+    setViewMonth(month);
+    setSelectedDate(firstWeekendKey(month));
     const seasonal = pickSuggestion(a, p, "seasonal", undefined, 1);
     setPlace(seasonal ?? pickSuggestion(a, p, "more", undefined, a * 100 + ev.length));
     setCategory(seasonal ? "seasonal" : "more");
@@ -109,6 +117,26 @@ export default function WeekendApp() {
     const t = window.setTimeout(() => setToast(null), 2200);
     return () => window.clearTimeout(t);
   }, [toast]);
+
+  /** Ensure each viewed month has Sat+Sun weekend seeds (two events per week). */
+  useEffect(() => {
+    if (!hydrated) return;
+    const weekends = seedWeekendEvents([viewMonth]);
+    setEvents((prev) => {
+      const byDate = new Map(prev.map((e) => [e.date, e]));
+      let changed = false;
+      for (const seed of weekends) {
+        if (!byDate.has(seed.date)) {
+          byDate.set(seed.date, seed);
+          changed = true;
+        }
+      }
+      if (!changed) return prev;
+      const next = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+      saveEvents(next);
+      return next;
+    });
+  }, [viewMonth, hydrated]);
 
   const cells = useMemo(() => monthGrid(viewMonth), [viewMonth]);
 
