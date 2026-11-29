@@ -10,7 +10,7 @@ import {
   weekDays,
 } from "@/lib/dates";
 import { PLACES } from "@/lib/places";
-import type { UserEvent } from "@/lib/types";
+import type { Place, UserEvent } from "@/lib/types";
 import { StylizedHkMap } from "./StylizedHkMap";
 
 const WEEKDAY_HEADS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -24,6 +24,7 @@ export function CalendarPanel({
   onSelectDay,
   events,
   mapPlaceIds,
+  mapPlaces: mapPlacesProp,
   onSelectPlace,
   featuredId,
 }: {
@@ -35,6 +36,7 @@ export function CalendarPanel({
   /** @deprecated Google Maps dropped for stylized weekly map */
   mapsApiKey?: string;
   mapPlaceIds: string[];
+  mapPlaces?: Place[];
   onSelectPlace: (id: string) => void;
   featuredId?: string;
 }) {
@@ -91,9 +93,12 @@ export function CalendarPanel({
     onSelectDay(toKey(base.getFullYear(), base.getMonth(), day));
   }
 
-  const mapPlaces = mapPlaceIds
-    .map((id) => PLACES.find((p) => p.id === id))
-    .filter(Boolean) as typeof PLACES;
+  const mapPlaces =
+    mapPlacesProp?.length
+      ? mapPlacesProp
+      : (mapPlaceIds
+          .map((id) => PLACES.find((p) => p.id === id))
+          .filter(Boolean) as Place[]);
 
   return (
     <section className={`panel panel-left ${mode === "monthly" ? "is-monthly" : "is-weekly"}`}>

@@ -589,7 +589,8 @@ button {
   overflow: hidden;
   position: relative;
   border: 1px solid rgba(255, 255, 255, 0.7);
-  background: #b7d5e2;
+  /* Soft transparent plate — beach photo reads through */
+  background: rgba(183, 213, 226, 0.22);
   display: flex;
   flex-direction: column;
 }
@@ -626,8 +627,9 @@ button {
   object-position: center;
   pointer-events: none;
   user-select: none;
-  /* Soft plate into glass panel */
-  filter: saturate(1.05);
+  /* Soft overlay — beach/skyline reads through transparent water + soft land */
+  opacity: 0.78;
+  filter: saturate(1.06) contrast(1.04);
 }
 
 .stylized-map-svg {
@@ -836,6 +838,26 @@ button {
   margin: 0;
   font-size: 0.74rem;
   opacity: 0.9;
+}
+
+.featured-en {
+  opacity: 0.75 !important;
+  font-size: 0.7rem !important;
+  font-weight: 550;
+}
+
+.places-note {
+  margin: -2px 0 6px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  opacity: 0.55;
+}
+
+.place-en {
+  margin: 1px 0 0 !important;
+  font-size: 0.68rem !important;
+  opacity: 0.5 !important;
+  font-weight: 550;
 }
 
 .featured-pack {

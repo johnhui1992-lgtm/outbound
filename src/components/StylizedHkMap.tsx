@@ -1,14 +1,19 @@
 "use client";
 
 import type { Place } from "@/lib/types";
+import { placePrimaryName } from "@/lib/places";
 
 /** Teal / burnt orange / sage — style ref */
 const PIN_COLORS = ["#2a9d9a", "#c46a3a", "#7a8f5a"] as const;
 
-/**
- * Project WGS84 into the stylized HK map image (percent 0–100).
- * Calibrated to /hk-map-land.png (harbour gap + Lantau west).
- */
+const REGION_LABELS: { text: string; x: number; y: number; size?: number }[] = [
+  { text: "LANTAU ISLAND", x: 20, y: 58, size: 1.9 },
+  { text: "KOWLOON", x: 52, y: 34, size: 2.2 },
+  { text: "HONG KONG", x: 54, y: 62, size: 2.4 },
+  { text: "Stanley", x: 62, y: 78, size: 2.0 },
+  { text: "Shek O", x: 78, y: 72, size: 2.0 },
+];
+
 function project(lat: number, lng: number): { x: number; y: number } {
   const x = ((lng - 113.84) / (114.42 - 113.84)) * 90 + 5;
   const y = ((22.55 - lat) / (22.55 - 22.17)) * 80 + 8;
@@ -19,27 +24,33 @@ function project(lat: number, lng: number): { x: number; y: number } {
 }
 
 function shortLabel(place: Place): string {
-  const name = place.name
+  const primary = placePrimaryName(place);
+  // Prefer short English location tags for map when Chinese is long
+  if (/[\u4e00-\u9fff]/.test(primary) && primary.length > 4) {
+    const en = place.name
+      .replace(/ Beach$/, "")
+      .replace(/ Promenade$/, "")
+      .replace(/^Christmas harbour lights.*/, "Victoria Harbour")
+      .replace(/^Avenue of Stars$/, "Victoria Harbour");
+    return en.length > 16 ? `${en.slice(0, 14)}…` : en;
+  }
+  const name = primary
     .replace(/ Beach$/, "")
     .replace(/ Park$/, "")
     .replace(/ Promenade$/, "")
-    .replace(/ Waterfront Park$/, "")
-    .replace(/ picnic area$/i, "")
-    .replace(/^Christmas harbour lights.*/, "Victoria Harbour")
-    .replace(/^Avenue of Stars$/, "Tsim Sha Tsui");
-  return name.length > 15 ? `${name.slice(0, 13)}…` : name;
+    .replace(/^Christmas harbour lights.*/, "Victoria Harbour");
+  return name.length > 16 ? `${name.slice(0, 14)}…` : name;
 }
 
-function pickSpread(places: Place[], limit = 5): Place[] {
-  const scored = [...places];
+function pickSpread(places: Place[], limit = 4): Place[] {
   const picked: Place[] = [];
-  for (const p of scored) {
+  for (const p of places) {
     const pos = project(p.lat, p.lng);
     const tooClose = picked.some((q) => {
       const o = project(q.lat, q.lng);
       const dx = pos.x - o.x;
       const dy = pos.y - o.y;
-      return dx * dx + dy * dy < 64; // ~8% apart
+      return dx * dx + dy * dy < 70;
     });
     if (!tooClose) picked.push(p);
     if (picked.length >= limit) break;
@@ -56,12 +67,11 @@ export function StylizedHkMap({
   selectedId?: string | null;
   onSelect: (id: string) => void;
 }) {
-  // Prefer featured/selected first so it always appears
   const ordered = [
     ...(selectedId ? places.filter((p) => p.id === selectedId) : []),
     ...places.filter((p) => p.id !== selectedId),
   ];
-  const shown = pickSpread(ordered, 5);
+  const shown = pickSpread(ordered, 4);
 
   return (
     <div className="stylized-map" role="img" aria-label="This week on a stylized Hong Kong map">
@@ -82,22 +92,19 @@ export function StylizedHkMap({
           </filter>
         </defs>
 
-        <g
-          fill="rgba(26,47,74,0.4)"
-          fontSize="2.1"
-          fontWeight="700"
-          letterSpacing="0.12"
-          fontFamily="var(--font-ui), Manrope, sans-serif"
-        >
-          <text x="52" y="36" textAnchor="middle">
-            KOWLOON
-          </text>
-          <text x="54" y="64" textAnchor="middle">
-            HONG KONG
-          </text>
-          <text x="20" y="60" textAnchor="middle">
-            LANTAU
-          </text>
+        <g fill="rgba(26,47,74,0.45)" fontFamily="var(--font-ui), Manrope, sans-serif" fontWeight="700">
+          {REGION_LABELS.map((l) => (
+            <text
+              key={l.text}
+              x={l.x}
+              y={l.y}
+              textAnchor="middle"
+              fontSize={l.size ?? 2.1}
+              letterSpacing={/[A-Z]/.test(l.text) && l.text === l.text.toUpperCase() ? "0.12" : "0.02"}
+            >
+              {l.text}
+            </text>
+          ))}
         </g>
 
         {shown.map((place, i) => {
@@ -117,7 +124,7 @@ export function StylizedHkMap({
               onClick={() => onSelect(place.id)}
               role="button"
               tabIndex={0}
-              aria-label={place.name}
+              aria-label={placePrimaryName(place)}
               aria-pressed={selected}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
@@ -126,28 +133,25 @@ export function StylizedHkMap({
                 }
               }}
             >
-              {/* White outer ring teardrop */}
               <path
                 d={`M ${x} ${tipY}
                     C ${x - 3.2} ${y + 0.55}, ${x - 3.2} ${y - 3.5}, ${x} ${y - 4.15}
                     C ${x + 3.2} ${y - 3.5}, ${x + 3.2} ${y + 0.55}, ${x} ${tipY} Z`}
                 fill="#fff"
               />
-              {/* Colored fill */}
               <path
                 d={`M ${x} ${tipY - 0.6}
                     C ${x - 2.3} ${y + 0.3}, ${x - 2.3} ${y - 2.75}, ${x} ${y - 3.25}
                     C ${x + 2.3} ${y - 2.75}, ${x + 2.3} ${y + 0.3}, ${x} ${tipY - 0.6} Z`}
                 fill={color}
               />
-              {/* White center hole */}
               <circle cx={x} cy={headY} r="0.9" fill="#fff" />
               <text
                 x={labelLeft ? x - 3.4 : x + 3.4}
                 y={y + 0.35}
                 textAnchor={labelLeft ? "end" : "start"}
                 fill="#1a2f4a"
-                fontSize="2.4"
+                fontSize="2.35"
                 fontWeight="650"
                 fontFamily="var(--font-ui), Manrope, sans-serif"
                 style={{ pointerEvents: "none" }}

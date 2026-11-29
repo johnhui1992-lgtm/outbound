@@ -1,8 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { parseKey } from "@/lib/dates";
-import { filterPlaces, PLACES, shuffle, TYPE_LABELS } from "@/lib/places";
+import {
+  filterPlaces,
+  placePrimaryName,
+  placeSecondaryName,
+  shuffle,
+  TYPE_LABELS,
+} from "@/lib/places";
 import type { Place, PlaceType, Prefs } from "@/lib/types";
 import { BeenIcon, FilterIcon, SearchIcon } from "./Icons";
 
@@ -16,8 +22,8 @@ const CHIP_LABELS: { id: SuggestChip; label: string }[] = [
 ];
 
 const WEEKEND_MINIS = [
-  { placeId: "high-west", title: "Lantau Island Hike", meta: "This weekend · 行山" },
-  { placeId: "stanley-promenade", title: "Stanley Market", meta: "This weekend · Harbour" },
+  { placeId: "high-west", titleZh: "山頂西 / 行山", titleEn: "Lantau Island Hike", meta: "This weekend · 行山" },
+  { placeId: "stanley-promenade", titleZh: "赤柱", titleEn: "Stanley Market", meta: "This weekend · Harbour" },
 ];
 
 const LIST_ORDER = [
@@ -30,6 +36,8 @@ const LIST_ORDER = [
 
 export function PlacesColumn({
   prefs,
+  places,
+  placesNote,
   selectedKey,
   onToggleBeen,
   featuredId,
@@ -38,6 +46,8 @@ export function PlacesColumn({
   dayHasPlace,
 }: {
   prefs: Prefs;
+  places: Place[];
+  placesNote?: string | null;
   selectedKey: string;
   onToggleBeen: (id: string) => void;
   featuredId: string;
@@ -47,14 +57,45 @@ export function PlacesColumn({
 }) {
   const [chip, setChip] = useState<SuggestChip>("short");
   const [query, setQuery] = useState("");
+  const [debouncedQ, setDebouncedQ] = useState("");
   const [showFilters, setShowFilters] = useState(false);
   const [typeFilter, setTypeFilter] = useState<PlaceType[]>([]);
   const [seed, setSeed] = useState(1);
   const [toast, setToast] = useState<string | null>(null);
+  const [searchHits, setSearchHits] = useState<Place[] | null>(null);
+  const [searching, setSearching] = useState(false);
 
   const selected = parseKey(selectedKey);
   const dayLabel = selected.toLocaleString("en-HK", { weekday: "short", day: "numeric" });
   const dayLong = selected.toLocaleString("en-HK", { weekday: "long" });
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setDebouncedQ(query.trim()), 320);
+    return () => window.clearTimeout(t);
+  }, [query]);
+
+  useEffect(() => {
+    if (!debouncedQ) {
+      setSearchHits(null);
+      return;
+    }
+    let cancelled = false;
+    setSearching(true);
+    fetch(`/api/places?q=${encodeURIComponent(debouncedQ)}`)
+      .then((r) => r.json())
+      .then((data: { places?: Place[] }) => {
+        if (!cancelled) setSearchHits(data.places ?? []);
+      })
+      .catch(() => {
+        if (!cancelled) setSearchHits(null);
+      })
+      .finally(() => {
+        if (!cancelled) setSearching(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [debouncedQ]);
 
   const types = useMemo(() => {
     if (typeFilter.length) return typeFilter;
@@ -65,14 +106,14 @@ export function PlacesColumn({
   }, [chip, typeFilter, prefs.favouriteTypes]);
 
   const filtered = useMemo(() => {
-    const base = filterPlaces(PLACES, {
+    if (searchHits) return searchHits;
+    const base = filterPlaces(places, {
       age: prefs.childAge,
       types,
       districts: prefs.districts,
       avoidSoftPlay: prefs.avoidSoftPlay,
-      query,
+      query: "",
     });
-    // Prefer not-Been when browsing for the selected day
     const ranked = [...base].sort((a, b) => {
       const aBeen = prefs.beenIds.includes(a.id) ? 1 : 0;
       const bBeen = prefs.beenIds.includes(b.id) ? 1 : 0;
@@ -89,10 +130,10 @@ export function PlacesColumn({
       });
     }
     return shuffle(ranked, seed + selectedKey.length);
-  }, [prefs, types, query, seed, chip, selectedKey]);
+  }, [places, prefs, types, query, seed, chip, selectedKey, searchHits]);
 
   const featured =
-    PLACES.find((p) => p.id === featuredId) ??
+    places.find((p) => p.id === featuredId) ??
     filtered.find((p) => !prefs.beenIds.includes(p.id)) ??
     filtered[0];
 
@@ -102,7 +143,7 @@ export function PlacesColumn({
   }
 
   function suggestAnother() {
-    const pool = filterPlaces(PLACES, {
+    const pool = filterPlaces(places, {
       age: prefs.childAge,
       types,
       districts: prefs.districts,
@@ -112,7 +153,7 @@ export function PlacesColumn({
 
     const usable = pool.length
       ? pool
-      : filterPlaces(PLACES, {
+      : filterPlaces(places, {
           age: prefs.childAge,
           types,
           districts: prefs.districts,
@@ -124,7 +165,7 @@ export function PlacesColumn({
     const next = shuffled.find((p) => p.id !== featuredId) ?? shuffled[0];
     if (next) {
       onFeaturedChange(next.id);
-      flash(`Suggested for ${dayLabel}: ${next.name}`);
+      flash(`Suggested for ${dayLabel}: ${placePrimaryName(next)}`);
     } else {
       flash("No other matches for this day");
     }
@@ -133,10 +174,11 @@ export function PlacesColumn({
 
   async function sharePlace(place: Place) {
     const packing = place.packingHint ? ` Pack: ${place.packingHint}.` : "";
-    const text = `OutBound · ${dayLong}: ${place.name} — ${place.blurb}.${packing}`;
+    const title = placePrimaryName(place);
+    const text = `OutBound · ${dayLong}: ${title} — ${place.blurb}.${packing}`;
     try {
       if (navigator.share) {
-        await navigator.share({ title: place.name, text });
+        await navigator.share({ title, text });
       } else {
         await navigator.clipboard.writeText(text);
         flash("Copied share text");
@@ -184,7 +226,7 @@ export function PlacesColumn({
 
         <div className="weekend-minis">
           {WEEKEND_MINIS.map((m) => {
-            const place = PLACES.find((p) => p.id === m.placeId);
+            const place = places.find((p) => p.id === m.placeId);
             if (!place) return null;
             return (
               <button
@@ -196,7 +238,7 @@ export function PlacesColumn({
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={place.thumb} alt="" width={44} height={44} />
                 <div>
-                  <strong>{m.title}</strong>
+                  <strong translate="no">{place.nameZh || m.titleZh}</strong>
                   <span>{m.meta}</span>
                 </div>
               </button>
@@ -211,7 +253,10 @@ export function PlacesColumn({
               backgroundImage: `linear-gradient(120deg, rgba(26,47,74,0.55), rgba(26,47,74,0.25)), url(${featured.thumb})`,
             }}
           >
-            <h2>{featured.name.replace(/ walk$/i, "").replace(/^Christmas harbour lights.*/, "Christmas harbour lights")}</h2>
+            <h2 translate="no">{placePrimaryName(featured)}</h2>
+            {placeSecondaryName(featured) && (
+              <p className="featured-en">{placeSecondaryName(featured)}</p>
+            )}
             <p>{featured.blurb}</p>
             {featured.packingHint && (
               <p className="featured-pack">Pack: {featured.packingHint}</p>
@@ -241,6 +286,11 @@ export function PlacesColumn({
 
       <div className="list-wrap">
         <p className="section-label">Places in Hong Kong</p>
+        {placesNote && (
+          <p className="places-note" role="status">
+            {placesNote}
+          </p>
+        )}
         <div className="search-row">
           <SearchIcon />
           <input
@@ -249,7 +299,7 @@ export function PlacesColumn({
             spellCheck={false}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search places, beaches, hikes, views…"
+            placeholder="搜尋地方、海灘、行山… / Search places…"
             aria-label="Search places"
           />
           <button
@@ -278,17 +328,22 @@ export function PlacesColumn({
           </div>
         )}
         <div className="place-list">
-          {filtered.length === 0 && <div className="empty">No places match — try another chip.</div>}
+          {searching && <div className="empty">Searching Google Places…</div>}
+          {!searching && filtered.length === 0 && (
+            <div className="empty">No places match — try another chip.</div>
+          )}
           {filtered.slice(0, 12).map((place) => {
             const been = prefs.beenIds.includes(place.id);
             const onDay = dayHasPlace(place.id);
+            const primary = placePrimaryName(place);
+            const secondary = placeSecondaryName(place);
             return (
               <div key={place.id} className="place-row">
                 <button
                   type="button"
                   className="place-thumb-btn"
                   onClick={() => onFeaturedChange(place.id)}
-                  aria-label={`Feature ${place.name}`}
+                  aria-label={`Feature ${primary}`}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
@@ -301,9 +356,11 @@ export function PlacesColumn({
                   />
                 </button>
                 <div className="place-meta">
-                  <h3>
-                    {place.name} <span className="type">{TYPE_LABELS[place.type]}</span>
+                  <h3 translate="no">
+                    {primary}{" "}
+                    <span className="type">{TYPE_LABELS[place.type]}</span>
                   </h3>
+                  {secondary && <p className="place-en">{secondary}</p>}
                   <p>{place.blurb}</p>
                   <div className="place-row-actions">
                     <button
@@ -320,7 +377,7 @@ export function PlacesColumn({
                   type="button"
                   className={`been-btn${been ? " on" : ""}`}
                   aria-pressed={been}
-                  aria-label={been ? `Unmark Been: ${place.name}` : `Mark Been: ${place.name}`}
+                  aria-label={been ? `Unmark Been: ${primary}` : `Mark Been: ${primary}`}
                   onClick={() => onToggleBeen(place.id)}
                 >
                   <BeenIcon filled={been} />

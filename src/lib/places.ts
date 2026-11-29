@@ -457,6 +457,17 @@ export function placeFitsAge(place: Place, age: number): boolean {
   return age >= place.minAge && age <= place.maxAge;
 }
 
+/** Card title — Chinese primary when available */
+export function placePrimaryName(p: Place): string {
+  return (p.nameZh?.trim() || p.name).trim();
+}
+
+export function placeSecondaryName(p: Place): string | null {
+  if (!p.nameZh?.trim()) return null;
+  if (p.nameZh.trim() === p.name.trim()) return null;
+  return p.name;
+}
+
 export function filterPlaces(
   places: Place[],
   opts: {

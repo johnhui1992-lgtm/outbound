@@ -72,9 +72,31 @@ export function OutBoundApp({ mapsApiKey = "" }: { mapsApiKey?: string }) {
   const [selectedKey, setSelectedKey] = useState(() => formatKey(thisSaturday()));
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [featuredId, setFeaturedId] = useState("christmas-harbour");
+  const [catalog, setCatalog] = useState<Place[]>(PLACES);
+  const [placesNote, setPlacesNote] = useState<string | null>(null);
   const prefsBtnRef = useRef<HTMLButtonElement>(null);
   const ageBtnRef = useRef<HTMLButtonElement>(null);
   const urlSynced = useRef(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/places")
+      .then((r) => r.json())
+      .then((data: { places?: Place[]; note?: string; source?: string }) => {
+        if (cancelled) return;
+        if (data.places?.length) setCatalog(data.places);
+        setPlacesNote(data.note ?? null);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setCatalog(PLACES);
+          setPlacesNote("Places offline — using seed data.");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const p = loadPrefs();
@@ -137,9 +159,10 @@ export function OutBoundApp({ mapsApiKey = "" }: { mapsApiKey?: string }) {
   function addPlaceToDay(place: Place) {
     const exists = events.some((e) => e.date === selectedKey && e.placeId === place.id);
     if (exists) return;
+    const title = (place.nameZh?.trim() || place.name).trim();
     const ev: UserEvent = {
       id: `plan-${place.id}-${selectedKey}-${Date.now()}`,
-      title: place.name,
+      title,
       date: selectedKey,
       note: "Plan",
       placeId: place.id,
@@ -168,11 +191,18 @@ export function OutBoundApp({ mapsApiKey = "" }: { mapsApiKey?: string }) {
       .filter((e) => e.date === selectedKey && e.placeId)
       .map((e) => e.placeId as string);
     for (const id of [featuredId, ...dayPlaceIds]) {
-      const p = PLACES.find((x) => x.id === id);
+      const p = catalog.find((x) => x.id === id);
       if (p?.packingHint) return p.packingHint;
     }
     return null;
-  }, [events, selectedKey, featuredId]);
+  }, [events, selectedKey, featuredId, catalog]);
+
+  const mapPlaces = useMemo(() => {
+    const ids = mapPlaceIds;
+    return ids
+      .map((id) => catalog.find((p) => p.id === id))
+      .filter(Boolean) as Place[];
+  }, [mapPlaceIds, catalog]);
 
   if (!ready || !prefs) {
     return (
@@ -255,11 +285,14 @@ export function OutBoundApp({ mapsApiKey = "" }: { mapsApiKey?: string }) {
             events={events}
             mapsApiKey={mapsApiKey}
             mapPlaceIds={mapPlaceIds}
+            mapPlaces={mapPlaces}
             onSelectPlace={setFeaturedId}
             featuredId={featuredId}
           />
           <PlacesColumn
             prefs={prefs}
+            places={catalog}
+            placesNote={placesNote}
             selectedKey={selectedKey}
             onToggleBeen={toggleBeen}
             featuredId={featuredId}

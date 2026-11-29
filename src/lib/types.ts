@@ -4,7 +4,9 @@ export type District = "Hong Kong Island" | "Kowloon" | "New Territories" | "Out
 
 export interface Place {
   id: string;
+  /** English / seed name (secondary on cards when Chinese present) */
   name: string;
+  /** Chinese display name — primary on cards when set (Google zh-HK or seed) */
   nameZh?: string;
   type: PlaceType;
   district: District;
@@ -16,7 +18,7 @@ export interface Place {
   /** Legacy stylised-map position 0–100 (kept for reference) */
   x: number;
   y: number;
-  /** WGS84 for Google Maps */
+  /** WGS84 for pin placement */
   lat: number;
   lng: number;
   accent: string;
@@ -24,6 +26,12 @@ export interface Place {
   thumb: string;
   /** Prefer showing a label when selected / featured */
   mapLabel?: boolean;
+  /** Google Places resource id (places/…) when enriched */
+  googlePlaceId?: string;
+  /** Google Places photo resource name for proxy */
+  googlePhotoName?: string;
+  /** True when name/photo came from Google Places */
+  fromGoogle?: boolean;
 }
 
 export interface Prefs {
