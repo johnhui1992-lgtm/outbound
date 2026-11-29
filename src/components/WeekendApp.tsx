@@ -336,7 +336,7 @@ export default function WeekendApp() {
     }
   };
 
-  const eventForDay = (key: string) => events.find((e) => e.date === key);
+  const eventsForDay = (key: string) => events.filter((e) => e.date === key);
 
   if (!hydrated) {
     return (
@@ -414,17 +414,18 @@ export default function WeekendApp() {
               </div>
             ))}
             {cells.map((cell) => {
-              const ev = eventForDay(cell.key);
-              const label = ev ? eventLabel(ev) : "";
+              const dayEvents = eventsForDay(cell.key);
+              const count = dayEvents.length;
+              const label = dayEvents.map(eventLabel).join(", ");
               const selected = cell.key === selectedDate;
               return (
                 <button
                   key={cell.key}
                   type="button"
                   role="gridcell"
-                  className={`month-day${!cell.inMonth ? " is-muted" : ""}${ev ? " has-event" : ""}${selected ? " is-selected" : ""}`}
+                  className={`month-day${!cell.inMonth ? " is-muted" : ""}${count ? " has-event" : ""}${selected ? " is-selected" : ""}`}
                   aria-selected={selected}
-                  aria-label={`${formatWeekday(cell.date)} ${formatDayMonth(cell.date)}${label ? `, planned: ${label}` : ""}`}
+                  aria-label={`${formatWeekday(cell.date)} ${formatDayMonth(cell.date)}${count ? `, ${count} event${count === 1 ? "" : "s"}${label ? `: ${label}` : ""}` : ""}`}
                   onClick={() => {
                     setSelectedDate(cell.key);
                     setCustomDate(cell.key);
@@ -432,7 +433,11 @@ export default function WeekendApp() {
                   }}
                 >
                   <span className="month-day-num">{cell.date.getDate()}</span>
-                  {ev ? <span className="month-dot" aria-hidden="true" /> : null}
+                  {count > 0 ? (
+                    <span className="month-day-count" aria-hidden="true">
+                      {count}
+                    </span>
+                  ) : null}
                 </button>
               );
             })}
