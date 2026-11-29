@@ -168,44 +168,15 @@ body {
   line-height: 1.2;
 }
 
-.header-chips {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: flex-start;
-  gap: 0.5rem;
-  margin-top: 0.85rem;
-}
-
-.age-chip-wrap {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  z-index: 5;
-}
-
-.prefs-chip {
-  padding-left: 0.85rem;
-  padding-right: 0.85rem;
-}
-
-.age-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 6;
-  border: 0;
-  padding: 0;
-  margin: 0;
-  background: transparent;
-  cursor: default;
-}
-
-.age-chip {
+.prefs-corner {
+  position: absolute;
+  top: max(0.85rem, env(safe-area-inset-top));
+  right: max(1rem, env(safe-area-inset-right));
+  z-index: 20;
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  padding: 0.4rem 0.85rem 0.4rem 0.45rem;
+  padding: 0.4rem 0.85rem;
   border: 1px solid rgba(255, 255, 255, 0.55);
   border-radius: 999px;
   background: var(--chip);
@@ -222,41 +193,19 @@ body {
     transform 120ms ease;
 }
 
-.age-chip:hover {
+.prefs-corner:hover {
   background: var(--glass-strong);
 }
 
-.age-chip:focus-visible {
+.prefs-corner:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 3px;
 }
 
-.age-face {
-  display: grid;
-  place-items: center;
-  width: 1.55rem;
-  height: 1.55rem;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.85);
-  font-size: 0.95rem;
-}
-
-.age-panel {
-  position: absolute;
-  top: calc(100% + 0.45rem);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 7;
-  width: min(18rem, 92vw);
-  padding: 0.75rem 0.9rem;
-  border-radius: 14px;
-  background: var(--glass-strong);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.5);
-  box-shadow: var(--shadow);
-  text-align: left;
-  overscroll-behavior: contain;
+.prefs-age {
+  margin: 0 0 0.85rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid rgba(26, 47, 74, 0.1);
 }
 
 .age-label {
@@ -306,7 +255,7 @@ body {
 
 @media (min-width: 900px) {
   .main--split {
-    grid-template-columns: 1.05fr 0.95fr;
+    grid-template-columns: 0.95fr 1.05fr;
     align-items: start;
     gap: 1.1rem 1.5rem;
   }

@@ -66,7 +66,6 @@ function GoldStar({ className }: { className?: string }) {
 
 export default function WeekendApp() {
   const prefsTitleId = useId();
-  const agePanelId = useId();
   const [hydrated, setHydrated] = useState(false);
   const [age, setAge] = useState(2.5);
   const [prefs, setPrefs] = useState<Prefs>(() => ({
@@ -78,7 +77,6 @@ export default function WeekendApp() {
   const [place, setPlace] = useState<Place | null>(null);
   const [selectedDate, setSelectedDate] = useState(() => toDateKey(nextSaturday()));
   const [category, setCategory] = useState<CategoryFilter>("more");
-  const [ageOpen, setAgeOpen] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [announce, setAnnounce] = useState("");
@@ -232,6 +230,16 @@ export default function WeekendApp() {
       />
       <div className="bg-veil" aria-hidden="true" />
 
+      <button
+        type="button"
+        className="prefs-corner"
+        aria-expanded={prefsOpen}
+        aria-controls="prefs-panel"
+        onClick={() => setPrefsOpen((o) => !o)}
+      >
+        Prefs
+      </button>
+
       <header className="brand-hero">
         <h1 className="wordmark" translate="no">
           OUTBOUND
@@ -240,75 +248,78 @@ export default function WeekendApp() {
           <GoldStar className="gold-star" />
         </div>
         <p className="tagline">Weekend places for your family</p>
-
-        <div className="header-chips">
-          <div className="age-chip-wrap">
-            <button
-              type="button"
-              className="age-chip"
-              aria-expanded={ageOpen}
-              aria-controls={agePanelId}
-              onClick={() => {
-                setPrefsOpen(false);
-                setAgeOpen((o) => !o);
-              }}
-            >
-              <span className="age-face" aria-hidden="true">
-                ☺
-              </span>
-              <span>Son {ageLabel(age)}</span>
-            </button>
-            {ageOpen ? (
-              <>
-                <button
-                  type="button"
-                  className="age-backdrop"
-                  aria-label="Close age dial"
-                  onClick={() => setAgeOpen(false)}
-                />
-                <div id={agePanelId} className="age-panel" role="dialog" aria-label="Child’s age">
-                  <label className="age-label" htmlFor="age-dial">
-                    Child’s age
-                  </label>
-                  <div className="age-row">
-                    <input
-                      id="age-dial"
-                      className="age-dial"
-                      type="range"
-                      min={0.5}
-                      max={12}
-                      step={0.5}
-                      value={age}
-                      name="child-age"
-                      autoComplete="off"
-                      aria-valuetext={ageLabel(age)}
-                      onChange={(e) => onAgeChange(Number(e.target.value))}
-                    />
-                    <span className="age-value" aria-hidden="true">
-                      {ageLabel(age)}
-                    </span>
-                  </div>
-                </div>
-              </>
-            ) : null}
-          </div>
-
-          <button
-            type="button"
-            className="age-chip prefs-chip"
-            aria-expanded={prefsOpen}
-            aria-controls="prefs-panel"
-            onClick={() => {
-              setAgeOpen(false);
-              setPrefsOpen((o) => !o);
-            }}
-          >
-            Prefs
-          </button>
-        </div>
       </header>
 
       <main id="main" className="main main--split">
+        <section className="calendar-panel glass-panel" aria-labelledby="cal-heading">
+          <h2 id="cal-heading" className="panel-title">
+            Family calendar
+          </h2>
+          <p className="panel-lede">
+            {formatLongDate(new Date(selectedDate + "T12:00:00"))} — add the featured place.
+          </p>
+          <ul className="week-strip" role="list">
+            {week.map((d) => {
+              const key = toDateKey(d);
+              const selected = key === selectedDate;
+              const ev = eventForDay(key);
+              const evPlace = ev ? getPlace(ev.placeId) : undefined;
+              return (
+                <li key={key}>
+                  <button
+                    type="button"
+                    className={`day-chip${selected ? " is-selected" : ""}${ev ? " has-event" : ""}`}
+                    aria-pressed={selected}
+                    aria-label={`${formatWeekday(d)} ${formatDayMonth(d)}${evPlace ? `, planned: ${evPlace.name}` : ""}`}
+                    onClick={() => setSelectedDate(key)}
+                  >
+                    <span className="day-wd">{formatWeekday(d)}</span>
+                    <span className="day-num">{formatDayMonth(d)}</span>
+                    {evPlace ? (
+                      <span className="day-plan">{evPlace.nameZh}</span>
+                    ) : (
+                      <span className="day-plan day-plan--empty">—</span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {events.length > 0 ? (
+            <ul className="event-list">
+              {events
+                .slice()
+                .sort((a, b) => a.date.localeCompare(b.date))
+                .map((ev) => {
+                  const p = getPlace(ev.placeId);
+                  if (!p) return null;
+                  return (
+                    <li key={ev.id} className="event-row">
+                      <div className="event-text min-w-0">
+                        <span className="event-date">
+                          {formatLongDate(new Date(ev.date + "T12:00:00"))}
+                        </span>
+                        <span className="event-place truncate">
+                          {p.name} · {TYPE_LABELS[p.type]}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-text"
+                        aria-label={`Remove ${p.name}`}
+                        onClick={() => removeEvent(ev.id)}
+                      >
+                        Remove
+                      </button>
+                    </li>
+                  );
+                })}
+            </ul>
+          ) : (
+            <p className="empty-note">Nothing planned yet.</p>
+          )}
+        </section>
+
         <div className="suggest-col">
           <div className="chips" role="toolbar" aria-label="Place categories">
             {CATEGORY_CHIPS.map((c) => (
@@ -390,75 +401,6 @@ export default function WeekendApp() {
             </div>
           )}
         </div>
-
-        <section className="calendar-panel glass-panel" aria-labelledby="cal-heading">
-          <h2 id="cal-heading" className="panel-title">
-            Family calendar
-          </h2>
-          <p className="panel-lede">
-            {formatLongDate(new Date(selectedDate + "T12:00:00"))} — add the featured place.
-          </p>
-          <ul className="week-strip" role="list">
-            {week.map((d) => {
-              const key = toDateKey(d);
-              const selected = key === selectedDate;
-              const ev = eventForDay(key);
-              const evPlace = ev ? getPlace(ev.placeId) : undefined;
-              return (
-                <li key={key}>
-                  <button
-                    type="button"
-                    className={`day-chip${selected ? " is-selected" : ""}${ev ? " has-event" : ""}`}
-                    aria-pressed={selected}
-                    aria-label={`${formatWeekday(d)} ${formatDayMonth(d)}${evPlace ? `, planned: ${evPlace.name}` : ""}`}
-                    onClick={() => setSelectedDate(key)}
-                  >
-                    <span className="day-wd">{formatWeekday(d)}</span>
-                    <span className="day-num">{formatDayMonth(d)}</span>
-                    {evPlace ? (
-                      <span className="day-plan">{evPlace.nameZh}</span>
-                    ) : (
-                      <span className="day-plan day-plan--empty">—</span>
-                    )}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          {events.length > 0 ? (
-            <ul className="event-list">
-              {events
-                .slice()
-                .sort((a, b) => a.date.localeCompare(b.date))
-                .map((ev) => {
-                  const p = getPlace(ev.placeId);
-                  if (!p) return null;
-                  return (
-                    <li key={ev.id} className="event-row">
-                      <div className="event-text min-w-0">
-                        <span className="event-date">
-                          {formatLongDate(new Date(ev.date + "T12:00:00"))}
-                        </span>
-                        <span className="event-place truncate">
-                          {p.name} · {TYPE_LABELS[p.type]}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        className="btn btn-text"
-                        aria-label={`Remove ${p.name}`}
-                        onClick={() => removeEvent(ev.id)}
-                      >
-                        Remove
-                      </button>
-                    </li>
-                  );
-                })}
-            </ul>
-          ) : (
-            <p className="empty-note">Nothing planned yet.</p>
-          )}
-        </section>
       </main>
 
       {prefsOpen ? (
@@ -494,6 +436,31 @@ export default function WeekendApp() {
                 Close
               </button>
             </div>
+
+            <div className="prefs-age">
+              <label className="age-label" htmlFor="age-dial">
+                Child’s age
+              </label>
+              <div className="age-row">
+                <input
+                  id="age-dial"
+                  className="age-dial"
+                  type="range"
+                  min={0.5}
+                  max={12}
+                  step={0.5}
+                  value={age}
+                  name="child-age"
+                  autoComplete="off"
+                  aria-valuetext={ageLabel(age)}
+                  onChange={(e) => onAgeChange(Number(e.target.value))}
+                />
+                <span className="age-value" aria-hidden="true">
+                  {ageLabel(age)}
+                </span>
+              </div>
+            </div>
+
             <label className="pref-check">
               <input
                 type="checkbox"
