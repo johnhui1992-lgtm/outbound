@@ -1,57 +1,56 @@
-/** Calendar / week helpers (local timezone). */
+/** Local calendar helpers (Asia/Hong_Kong–friendly date keys). */
 
-export function pad(n: number) {
-  return String(n).padStart(2, "0");
+export function toDateKey(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
 }
 
-export function toKey(y: number, m: number, d: number) {
-  return `${y}-${pad(m + 1)}-${pad(d)}`;
-}
-
-export function parseKey(key: string) {
+export function parseDateKey(key: string): Date {
   const [y, m, d] = key.split("-").map(Number);
-  return new Date(y, m - 1, d);
+  return new Date(y!, m! - 1, d!);
 }
 
-export function formatKey(d: Date) {
-  return toKey(d.getFullYear(), d.getMonth(), d.getDate());
+export function startOfWeek(d: Date): Date {
+  const x = new Date(d);
+  const day = x.getDay(); // 0 Sun
+  const diff = day === 0 ? -6 : 1 - day; // Monday start
+  x.setDate(x.getDate() + diff);
+  x.setHours(0, 0, 0, 0);
+  return x;
 }
 
-/** Monday-start week containing `date`. */
-export function weekDays(date: Date): Date[] {
-  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  const day = d.getDay(); // 0 Sun
-  const mondayOffset = day === 0 ? -6 : 1 - day;
-  const monday = new Date(d);
-  monday.setDate(d.getDate() + mondayOffset);
+export function nextSaturday(from = new Date()): Date {
+  const x = new Date(from);
+  x.setHours(12, 0, 0, 0);
+  const day = x.getDay();
+  const add = day === 6 ? 0 : (6 - day + 7) % 7;
+  x.setDate(x.getDate() + add);
+  return x;
+}
+
+export function weekDays(anchor: Date): Date[] {
+  const start = startOfWeek(anchor);
   return Array.from({ length: 7 }, (_, i) => {
-    const x = new Date(monday);
-    x.setDate(monday.getDate() + i);
-    return x;
+    const d = new Date(start);
+    d.setDate(start.getDate() + i);
+    return d;
   });
 }
 
-/** Nearest Saturday: today if Sat, else previous Sat when Sun, else upcoming Sat. */
-export function thisSaturday(from = new Date()): Date {
-  const d = new Date(from.getFullYear(), from.getMonth(), from.getDate());
-  const day = d.getDay();
-  if (day === 6) return d;
-  if (day === 0) {
-    d.setDate(d.getDate() - 1);
-    return d;
-  }
-  d.setDate(d.getDate() + (6 - day));
-  return d;
+export function formatWeekday(d: Date, locale = "en-HK"): string {
+  return new Intl.DateTimeFormat(locale, { weekday: "short" }).format(d);
 }
 
-export function monthLabel(y: number, m: number) {
-  return new Date(y, m, 1).toLocaleString("en-HK", { month: "long", year: "numeric" });
+export function formatDayMonth(d: Date, locale = "en-HK"): string {
+  return new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" }).format(d);
 }
 
-export function dayShort(d: Date) {
-  return d.toLocaleString("en-HK", { weekday: "short" });
-}
-
-export function dayLabel(d: Date) {
-  return d.toLocaleString("en-HK", { weekday: "short", day: "numeric" });
+export function formatLongDate(d: Date, locale = "en-HK"): string {
+  return new Intl.DateTimeFormat(locale, {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  }).format(d);
 }

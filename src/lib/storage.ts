@@ -1,44 +1,69 @@
-import type { Prefs, UserEvent } from "./types";
+import type { CalendarEvent, PackingItem, Prefs } from "./types";
+import { DEFAULT_PREFS } from "./places";
 
-const PREFS_KEY = "outbound.prefs.v1";
-const EVENTS_KEY = "outbound.events.v1";
+const KEYS = {
+  prefs: "outbound.v2.prefs",
+  events: "outbound.v2.events",
+  packing: "outbound.v2.packing",
+  age: "outbound.v2.age",
+} as const;
 
-export const DEFAULT_PREFS: Prefs = {
-  childAge: 2.5,
-  childLabel: "Son",
-  favouriteTypes: ["harbour", "hike", "park", "seasonal", "beach"],
-  avoidSoftPlay: true,
-  districts: [],
-  beenIds: [],
-};
+function readJson<T>(key: string, fallback: T): T {
+  if (typeof window === "undefined") return fallback;
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeJson(key: string, value: unknown) {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* ignore quota */
+  }
+}
 
 export function loadPrefs(): Prefs {
-  if (typeof window === "undefined") return DEFAULT_PREFS;
-  try {
-    const raw = localStorage.getItem(PREFS_KEY);
-    if (!raw) return DEFAULT_PREFS;
-    const parsed = JSON.parse(raw) as Partial<Prefs>;
-    return { ...DEFAULT_PREFS, ...parsed };
-  } catch {
-    return DEFAULT_PREFS;
-  }
+  const p = readJson<Partial<Prefs>>(KEYS.prefs, {});
+  return {
+    avoidSoftPlay: p.avoidSoftPlay ?? DEFAULT_PREFS.avoidSoftPlay,
+    districts: p.districts?.length ? p.districts : [...DEFAULT_PREFS.districts],
+  };
 }
 
-export function savePrefs(prefs: Prefs): void {
-  localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+export function savePrefs(prefs: Prefs) {
+  writeJson(KEYS.prefs, prefs);
 }
 
-export function loadEvents(): UserEvent[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = localStorage.getItem(EVENTS_KEY);
-    if (!raw) return [];
-    return JSON.parse(raw) as UserEvent[];
-  } catch {
-    return [];
-  }
+export function loadEvents(): CalendarEvent[] {
+  return readJson<CalendarEvent[]>(KEYS.events, []);
 }
 
-export function saveEvents(events: UserEvent[]): void {
-  localStorage.setItem(EVENTS_KEY, JSON.stringify(events));
+export function saveEvents(events: CalendarEvent[]) {
+  writeJson(KEYS.events, events);
+}
+
+export function loadPacking(): PackingItem[] {
+  return readJson<PackingItem[]>(KEYS.packing, ["water", "snacks", "wipes"]);
+}
+
+export function savePacking(items: PackingItem[]) {
+  writeJson(KEYS.packing, items);
+}
+
+export function loadAge(): number {
+  if (typeof window === "undefined") return 2.5;
+  const raw = localStorage.getItem(KEYS.age);
+  const n = raw ? Number(raw) : 2.5;
+  return Number.isFinite(n) ? Math.min(12, Math.max(0.5, n)) : 2.5;
+}
+
+export function saveAge(age: number) {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(KEYS.age, String(age));
 }
