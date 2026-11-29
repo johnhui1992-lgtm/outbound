@@ -1,4 +1,4 @@
-import type { Place, PlaceType, Prefs } from "./types";
+import type { CategoryFilter, Place, PlaceType, Prefs } from "./types";
 
 export const TYPE_LABELS: Record<PlaceType, string> = {
   harbour: "Harbour",
@@ -8,7 +8,7 @@ export const TYPE_LABELS: Record<PlaceType, string> = {
   beach: "Beach",
 };
 
-/** 10 real HK family weekend spots — harbour, light hikes, parks, seasonal. */
+/** 12 real HK family weekend spots — harbour, light hikes, parks, seasonal. */
 export const PLACES: Place[] = [
   {
     id: "west-kowloon-promenade",
@@ -21,7 +21,12 @@ export const PLACES: Place[] = [
     minAge: 0,
     maxAge: 99,
     softPlay: false,
+    lat: 22.3015,
+    lng: 114.157,
+    accent: "#2a9d9a",
+    thumb: "/thumbs/t2.jpg",
     packingHint: "Light jacket for harbour wind",
+    shortWalk: true,
   },
   {
     id: "avenue-of-stars",
@@ -34,7 +39,12 @@ export const PLACES: Place[] = [
     minAge: 0,
     maxAge: 99,
     softPlay: false,
+    lat: 22.293,
+    lng: 114.1733,
+    accent: "#2a6f97",
+    thumb: "/thumbs/t1.jpg",
     packingHint: "Sunglasses for glare off the water",
+    shortWalk: true,
   },
   {
     id: "dragon-back",
@@ -47,6 +57,10 @@ export const PLACES: Place[] = [
     minAge: 1.5,
     maxAge: 99,
     softPlay: false,
+    lat: 22.243,
+    lng: 114.241,
+    accent: "#7a8f5a",
+    thumb: "/thumbs/t5.jpg",
     packingHint: "Extra water + sun hat",
   },
   {
@@ -60,6 +74,10 @@ export const PLACES: Place[] = [
     minAge: 2,
     maxAge: 99,
     softPlay: false,
+    lat: 22.272,
+    lng: 114.138,
+    accent: "#3a5a40",
+    thumb: "/thumbs/t3.jpg",
     packingHint: "Picnic mat + snacks",
   },
   {
@@ -73,6 +91,11 @@ export const PLACES: Place[] = [
     minAge: 1,
     maxAge: 12,
     softPlay: false,
+    lat: 22.2895,
+    lng: 114.214,
+    accent: "#468faf",
+    thumb: "/thumbs/t4.jpg",
+    shortWalk: true,
   },
   {
     id: "hong-kong-park",
@@ -85,7 +108,12 @@ export const PLACES: Place[] = [
     minAge: 0,
     maxAge: 99,
     softPlay: false,
+    lat: 22.2775,
+    lng: 114.1618,
+    accent: "#2d6a4f",
+    thumb: "/thumbs/t6.jpg",
     packingHint: "Wipes after playground",
+    shortWalk: true,
   },
   {
     id: "nan-lian-garden",
@@ -98,6 +126,11 @@ export const PLACES: Place[] = [
     minAge: 0,
     maxAge: 99,
     softPlay: false,
+    lat: 22.339,
+    lng: 114.205,
+    accent: "#5c7a5a",
+    thumb: "/thumbs/t3.jpg",
+    shortWalk: true,
   },
   {
     id: "ngong-ping",
@@ -110,6 +143,10 @@ export const PLACES: Place[] = [
     minAge: 2,
     maxAge: 99,
     softPlay: false,
+    lat: 22.255,
+    lng: 113.904,
+    accent: "#c46a3a",
+    thumb: "/thumbs/t5.jpg",
     packingHint: "Layers for cooler hill air",
   },
   {
@@ -123,19 +160,28 @@ export const PLACES: Place[] = [
     minAge: 0,
     maxAge: 99,
     softPlay: false,
+    lat: 22.236,
+    lng: 114.196,
+    accent: "#3d7ea6",
+    thumb: "/thumbs/t1.jpg",
     packingHint: "Swim nappy + sunscreen",
+    shortWalk: true,
   },
   {
     id: "harbour-christmas",
-    name: "Harbour Christmas Lights",
+    name: "Victoria Harbour Christmas lights",
     nameZh: "維港聖誕燈飾",
     type: "seasonal",
     district: "Kowloon",
-    area: "Tsim Sha Tsui / West Kowloon",
+    area: "Central & Tsim Sha Tsui",
     blurb: "Seasonal harbour illuminations — evening stroll when the skyline glows.",
     minAge: 0,
     maxAge: 99,
     softPlay: false,
+    lat: 22.2935,
+    lng: 114.169,
+    accent: "#1b4965",
+    thumb: "/thumbs/featured-harbour.jpg?v=3",
     packingHint: "Warm layer after dusk",
     seasonalNote: "Nov–Jan evenings",
   },
@@ -150,6 +196,10 @@ export const PLACES: Place[] = [
     minAge: 2,
     maxAge: 99,
     softPlay: false,
+    lat: 22.28,
+    lng: 114.295,
+    accent: "#2d6a4f",
+    thumb: "/thumbs/t4.jpg",
     packingHint: "Bug spray + water",
   },
   {
@@ -163,6 +213,11 @@ export const PLACES: Place[] = [
     minAge: 1,
     maxAge: 99,
     softPlay: false,
+    lat: 22.309,
+    lng: 114.213,
+    accent: "#2a9d9a",
+    thumb: "/thumbs/t6.jpg",
+    shortWalk: true,
   },
 ];
 
@@ -178,12 +233,38 @@ export const DEFAULT_PREFS: Prefs = {
   districts: [...ALL_DISTRICTS],
 };
 
-export function filterPlaces(age: number, prefs: Prefs, excludeId?: string): Place[] {
+export const CATEGORY_CHIPS: { id: CategoryFilter; label: string }[] = [
+  { id: "short-walk", label: "Short walk" },
+  { id: "harbour-hike", label: "Harbour 行山" },
+  { id: "seasonal", label: "Seasonal" },
+  { id: "more", label: "More" },
+];
+
+function matchesCategory(place: Place, category: CategoryFilter): boolean {
+  switch (category) {
+    case "short-walk":
+      return Boolean(place.shortWalk) || place.type === "park" || place.type === "beach";
+    case "harbour-hike":
+      return place.type === "harbour" || place.type === "hike";
+    case "seasonal":
+      return place.type === "seasonal";
+    case "more":
+      return true;
+  }
+}
+
+export function filterPlaces(
+  age: number,
+  prefs: Prefs,
+  category: CategoryFilter = "more",
+  excludeId?: string,
+): Place[] {
   return PLACES.filter((p) => {
     if (excludeId && p.id === excludeId) return false;
     if (age < p.minAge || age > p.maxAge) return false;
     if (prefs.avoidSoftPlay && p.softPlay) return false;
     if (prefs.districts.length > 0 && !prefs.districts.includes(p.district)) return false;
+    if (!matchesCategory(p, category)) return false;
     return true;
   });
 }
@@ -191,12 +272,18 @@ export function filterPlaces(age: number, prefs: Prefs, excludeId?: string): Pla
 export function pickSuggestion(
   age: number,
   prefs: Prefs,
+  category: CategoryFilter = "more",
   excludeId?: string,
   seed?: number,
 ): Place | null {
-  const pool = filterPlaces(age, prefs, excludeId);
+  const pool = filterPlaces(age, prefs, category, excludeId);
   if (pool.length === 0) {
-    const fallback = filterPlaces(age, { ...prefs, districts: [...ALL_DISTRICTS] }, excludeId);
+    const fallback = filterPlaces(
+      age,
+      { ...prefs, districts: [...ALL_DISTRICTS] },
+      category,
+      excludeId,
+    );
     if (fallback.length === 0) return null;
     const i = Math.floor(Math.abs(seed ?? Date.now())) % fallback.length;
     return fallback[i] ?? null;

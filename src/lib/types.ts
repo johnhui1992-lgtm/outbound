@@ -6,6 +6,8 @@ export type District =
   | "New Territories"
   | "Outlying Islands";
 
+export type CategoryFilter = "short-walk" | "harbour-hike" | "seasonal" | "more";
+
 export type Place = {
   id: string;
   name: string;
@@ -17,8 +19,13 @@ export type Place = {
   minAge: number;
   maxAge: number;
   softPlay: boolean;
+  lat: number;
+  lng: number;
+  accent: string;
+  thumb: string;
   packingHint?: string;
   seasonalNote?: string;
+  shortWalk?: boolean;
 };
 
 export type Prefs = {
@@ -33,3 +40,5 @@ export type CalendarEvent = {
 };
 
 export type PackingItem = "water" | "snacks" | "wipes";
+
+export type AppTab = "map" | "list" | "calendar" | "prefs";
