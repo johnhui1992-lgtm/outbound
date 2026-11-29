@@ -10,9 +10,6 @@ const REGION_LABELS: { text: string; x: number; y: number; size?: number; weight
   { text: "LANTAU ISLAND", x: 22, y: 58, size: 1.85 },
   { text: "KOWLOON", x: 52, y: 33, size: 2.15 },
   { text: "HONG KONG", x: 54, y: 60, size: 2.45, weight: 750 },
-  { text: "Victoria Harbour", x: 58, y: 48, size: 1.85 },
-  { text: "Stanley", x: 62, y: 78, size: 1.95 },
-  { text: "Shek O Beach", x: 78, y: 70, size: 1.85 },
 ];
 
 /** Extra road strokes in viewBox space (match circled ref density). */
@@ -78,9 +75,10 @@ function shortLabel(place: Place): string {
 }
 
 function pickSpread(places: Place[], limit = 3): Place[] {
-  const preferred = ["avenue-of-stars", "christmas-harbour", "shek-o-beach", "stanley-promenade", "high-west"];
+  // Match circled ref pin set: harbour + Shek O + Stanley
+  const preferred = ["christmas-harbour", "avenue-of-stars", "shek-o-beach", "stanley-promenade"];
   const ordered = [
-    ...preferred.map((id) => places.find((p) => p.id === id)).filter(Boolean) as Place[],
+    ...(preferred.map((id) => places.find((p) => p.id === id)).filter(Boolean) as Place[]),
     ...places.filter((p) => !preferred.includes(p.id)),
   ];
   const picked: Place[] = [];
@@ -90,12 +88,21 @@ function pickSpread(places: Place[], limit = 3): Place[] {
       const o = project(q.lat, q.lng);
       const dx = pos.x - o.x;
       const dy = pos.y - o.y;
-      return dx * dx + dy * dy < 70;
+      return dx * dx + dy * dy < 55;
     });
     if (!tooClose) picked.push(p);
     if (picked.length >= limit) break;
   }
-  return picked;
+  // Ensure Stanley label appears even if a closer south pin won
+  if (!picked.some((p) => p.id === "stanley-promenade")) {
+    const stanley = places.find((p) => p.id === "stanley-promenade");
+    if (stanley && picked.length) {
+      picked[picked.length - 1] = stanley;
+    } else if (stanley) {
+      picked.push(stanley);
+    }
+  }
+  return picked.slice(0, limit);
 }
 
 export function StylizedHkMap({
