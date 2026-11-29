@@ -36,7 +36,12 @@ export type Prefs = {
 export type CalendarEvent = {
   id: string;
   date: string; // YYYY-MM-DD
-  placeId: string;
+  /** 24h "HH:mm" — shown on agenda as e.g. 10:30 AM */
+  time: string;
+  /** Seeded / suggested place outing */
+  placeId?: string;
+  /** Custom "add my own" title when placeId is absent */
+  title?: string;
 };
 
 export type PackingItem = "water" | "snacks" | "wipes";
@@ -45,4 +50,6 @@ export type PersonalTodo = {
   id: string;
   text: string;
   done: boolean;
+  /** Sunday YYYY-MM-DD when a done item should clear (end of that weekend) */
+  clearOn?: string;
 };

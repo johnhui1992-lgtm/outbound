@@ -1,18 +1,24 @@
+import { sundayOfWeek, toDateKey } from "./dates";
 import type { CalendarEvent, PackingItem, PersonalTodo, Prefs } from "./types";
 import { DEFAULT_PREFS } from "./places";
 
 const KEYS = {
   prefs: "outbound.v2.prefs",
-  /** v3 = weekend seed (two events per week: Sat + Sun) */
-  events: "outbound.v3.weekend-events",
+  /** v4 = weekend seed with times + custom events */
+  events: "outbound.v4.weekend-events",
   packing: "outbound.v2.packing",
   age: "outbound.v2.age",
-  todos: "outbound.v3.personal-todos",
+  todos: "outbound.v4.personal-todos",
 } as const;
 
 export const DEFAULT_TODOS: PersonalTodo[] = [
   { id: "todo-pack", text: "Pack wipes + spare clothes", done: false },
-  { id: "todo-ferry", text: "Book ferry Sat morning", done: true },
+  {
+    id: "todo-ferry",
+    text: "Book ferry Sat morning",
+    done: true,
+    clearOn: sundayOfWeek(new Date()),
+  },
   { id: "todo-camera", text: "Charge camera battery", done: false },
 ];
 
@@ -48,8 +54,22 @@ export function savePrefs(prefs: Prefs) {
   writeJson(KEYS.prefs, prefs);
 }
 
+function normalizeEvent(raw: Partial<CalendarEvent> & { placeId?: string }): CalendarEvent | null {
+  if (!raw || typeof raw.id !== "string" || typeof raw.date !== "string") return null;
+  const time =
+    typeof raw.time === "string" && /^\d{1,2}:\d{2}$/.test(raw.time) ? raw.time : "10:30";
+  const title = typeof raw.title === "string" && raw.title.trim() ? raw.title.trim() : undefined;
+  const placeId = typeof raw.placeId === "string" && raw.placeId ? raw.placeId : undefined;
+  if (!placeId && !title) return null;
+  return { id: raw.id, date: raw.date, time, placeId, title };
+}
+
 export function loadEvents(): CalendarEvent[] {
-  return readJson<CalendarEvent[]>(KEYS.events, []);
+  const raw = readJson<unknown[]>(KEYS.events, []);
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((e) => normalizeEvent(e as Partial<CalendarEvent>))
+    .filter((e): e is CalendarEvent => Boolean(e));
 }
 
 export function saveEvents(events: CalendarEvent[]) {
@@ -76,12 +96,29 @@ export function saveAge(age: number) {
   localStorage.setItem(KEYS.age, String(age));
 }
 
+/** Drop done todos whose clearOn Sunday has passed (end-of-weekend clear). */
+export function purgeDoneTodos(todos: PersonalTodo[], now = new Date()): PersonalTodo[] {
+  const today = toDateKey(now);
+  return todos.filter((t) => {
+    if (!t.done) return true;
+    if (!t.clearOn) return true;
+    return today <= t.clearOn;
+  });
+}
+
 export function loadTodos(): PersonalTodo[] {
   const todos = readJson<PersonalTodo[] | null>(KEYS.todos, null);
-  if (!todos) return DEFAULT_TODOS.map((t) => ({ ...t }));
-  return todos
-    .filter((t) => t && typeof t.id === "string" && typeof t.text === "string")
-    .map((t) => ({ id: t.id, text: t.text, done: Boolean(t.done) }));
+  const base = !todos
+    ? DEFAULT_TODOS.map((t) => ({ ...t }))
+    : todos
+        .filter((t) => t && typeof t.id === "string" && typeof t.text === "string")
+        .map((t) => ({
+          id: t.id,
+          text: t.text,
+          done: Boolean(t.done),
+          clearOn: typeof t.clearOn === "string" ? t.clearOn : undefined,
+        }));
+  return purgeDoneTodos(base);
 }
 
 export function saveTodos(todos: PersonalTodo[]) {

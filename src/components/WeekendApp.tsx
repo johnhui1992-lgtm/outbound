@@ -4,16 +4,19 @@ import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import {
   WEEKDAY_LABELS,
   addMonths,
+  formatAgendaDay,
   formatDayMonth,
   formatMonthShort,
   formatMonthUpper,
   formatMonthYear,
+  formatTimeLabel,
   formatWeekday,
   monthGrid,
   nextSaturday,
   parseDateKey,
   sameMonth,
   startOfMonth,
+  sundayOfWeek,
   toDateKey,
 } from "@/lib/dates";
 import {
@@ -87,6 +90,9 @@ export default function WeekendApp() {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [todos, setTodos] = useState<PersonalTodo[]>([]);
   const [todoDraft, setTodoDraft] = useState("");
+  const [customTitle, setCustomTitle] = useState("");
+  const [customDate, setCustomDate] = useState(() => toDateKey(nextSaturday()));
+  const [customTime, setCustomTime] = useState("10:30");
   const [place, setPlace] = useState<Place | null>(null);
   const [selectedDate, setSelectedDate] = useState(() => toDateKey(nextSaturday()));
   const [viewMonth, setViewMonth] = useState(() => startOfMonth(nextSaturday()));
@@ -113,7 +119,9 @@ export default function WeekendApp() {
     saveTodos(td);
     setEvents(ev);
     setViewMonth(month);
-    setSelectedDate(firstWeekendKey(month));
+    const weekend = firstWeekendKey(month);
+    setSelectedDate(weekend);
+    setCustomDate(weekend);
     const seasonal = pickSuggestion(a, p, "seasonal", undefined, 1);
     setPlace(seasonal ?? pickSuggestion(a, p, "more", undefined, a * 100 + ev.length));
     setCategory(seasonal ? "seasonal" : "more");
@@ -152,7 +160,7 @@ export default function WeekendApp() {
     return events
       .filter((e) => sameMonth(parseDateKey(e.date), viewMonth))
       .slice()
-      .sort((a, b) => a.date.localeCompare(b.date));
+      .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
   }, [events, viewMonth]);
 
   const matched = useMemo(
@@ -219,26 +227,53 @@ export default function WeekendApp() {
 
   const addToCalendar = () => {
     if (!place) return;
-    const existing = events.find((e) => e.date === selectedDate);
-    let next: CalendarEvent[];
-    if (existing?.placeId === place.id) {
+    const existing = events.find((e) => e.date === selectedDate && e.placeId === place.id);
+    if (existing) {
       setToast("Already on that day");
       return;
     }
-    if (existing) {
-      next = events.map((e) =>
-        e.date === selectedDate ? { ...e, placeId: place.id } : e,
-      );
-    } else {
-      next = [
-        ...events,
-        { id: `${selectedDate}-${place.id}`, date: selectedDate, placeId: place.id },
-      ];
-    }
+    const next: CalendarEvent[] = [
+      ...events,
+      {
+        id: `${selectedDate}-${place.id}-${Date.now()}`,
+        date: selectedDate,
+        placeId: place.id,
+        time: customTime || "10:30",
+      },
+    ];
     setEvents(next);
     saveEvents(next);
     setToast("Added to family calendar");
     setAnnounce(`Added ${place.name}`);
+  };
+
+  const addCustomEvent = () => {
+    const title = customTitle.trim();
+    if (!title) return;
+    const date = customDate || selectedDate;
+    const time = customTime || "10:30";
+    const item: CalendarEvent = {
+      id: `custom-${date}-${Date.now()}`,
+      date,
+      time,
+      title: title.slice(0, 80),
+    };
+    setEvents((prev) => {
+      const next = [...prev, item];
+      saveEvents(next);
+      return next;
+    });
+    setCustomTitle("");
+    setSelectedDate(date);
+    setViewMonth(startOfMonth(parseDateKey(date)));
+    setToast("Added your event");
+    setAnnounce(`Added ${item.title}`);
+  };
+
+  const eventLabel = (ev: CalendarEvent) => {
+    if (ev.title) return ev.title;
+    if (ev.placeId) return getPlace(ev.placeId)?.name ?? "Outing";
+    return "Outing";
   };
 
   const removeEvent = (id: string) => {
@@ -252,7 +287,15 @@ export default function WeekendApp() {
 
   const toggleTodo = (id: string) => {
     setTodos((prev) => {
-      const next = prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t));
+      const next = prev.map((t) => {
+        if (t.id !== id) return t;
+        const done = !t.done;
+        return {
+          ...t,
+          done,
+          clearOn: done ? sundayOfWeek(new Date()) : undefined,
+        };
+      });
       saveTodos(next);
       return next;
     });
@@ -342,7 +385,7 @@ export default function WeekendApp() {
           <h2 id="cal-heading" className="panel-title">
             Family calendar
           </h2>
-          <p className="panel-lede">Pick a day, then add the featured place.</p>
+          <p className="panel-lede">Pick a day, then add the featured place — or your own.</p>
 
           <div className="month-nav">
             <button
@@ -372,7 +415,7 @@ export default function WeekendApp() {
             ))}
             {cells.map((cell) => {
               const ev = eventForDay(cell.key);
-              const evPlace = ev ? getPlace(ev.placeId) : undefined;
+              const label = ev ? eventLabel(ev) : "";
               const selected = cell.key === selectedDate;
               return (
                 <button
@@ -381,9 +424,10 @@ export default function WeekendApp() {
                   role="gridcell"
                   className={`month-day${!cell.inMonth ? " is-muted" : ""}${ev ? " has-event" : ""}${selected ? " is-selected" : ""}`}
                   aria-selected={selected}
-                  aria-label={`${formatWeekday(cell.date)} ${formatDayMonth(cell.date)}${evPlace ? `, planned: ${evPlace.name}` : ""}`}
+                  aria-label={`${formatWeekday(cell.date)} ${formatDayMonth(cell.date)}${label ? `, planned: ${label}` : ""}`}
                   onClick={() => {
                     setSelectedDate(cell.key);
+                    setCustomDate(cell.key);
                     if (!cell.inMonth) setViewMonth(startOfMonth(cell.date));
                   }}
                 >
@@ -393,6 +437,63 @@ export default function WeekendApp() {
               );
             })}
           </div>
+
+          <form
+            className="add-event-b2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              addCustomEvent();
+            }}
+          >
+            <p className="add-event-b2-label">
+              Add my own event · {formatAgendaDay(parseDateKey(customDate || selectedDate))}
+            </p>
+            <div className="add-event-b2-row">
+              <label className="sr-only" htmlFor="custom-title">
+                Event title
+              </label>
+              <input
+                id="custom-title"
+                type="text"
+                value={customTitle}
+                maxLength={80}
+                placeholder="Event title"
+                onChange={(e) => setCustomTitle(e.target.value)}
+              />
+              <label className="sr-only" htmlFor="custom-date">
+                Date
+              </label>
+              <input
+                id="custom-date"
+                type="date"
+                value={customDate}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setCustomDate(v);
+                  if (v) {
+                    setSelectedDate(v);
+                    setViewMonth(startOfMonth(parseDateKey(v)));
+                  }
+                }}
+              />
+              <label className="sr-only" htmlFor="custom-time">
+                Time
+              </label>
+              <input
+                id="custom-time"
+                type="time"
+                value={customTime}
+                onChange={(e) => setCustomTime(e.target.value || "10:30")}
+              />
+              <button
+                type="submit"
+                className="btn btn-solid add-event-b2-btn"
+                disabled={!customTitle.trim()}
+              >
+                Add
+              </button>
+            </div>
+          </form>
 
           <div className="agenda-wrap">
             <div className="agenda-sticky">
@@ -407,22 +508,22 @@ export default function WeekendApp() {
               <div className="agenda-scroll">
                 <ul className="agenda-list">
                   {monthEvents.map((ev) => {
-                    const p = getPlace(ev.placeId);
-                    if (!p) return null;
+                    const p = ev.placeId ? getPlace(ev.placeId) : undefined;
+                    const name = eventLabel(ev);
                     const d = parseDateKey(ev.date);
+                    const kind = p ? TYPE_LABELS[p.type] : "Custom";
                     return (
                       <li key={ev.id} className="agenda-row">
                         <div className="agenda-text min-w-0">
-                          <span className="agenda-name truncate">{p.name}</span>
+                          <span className="agenda-name truncate">{name}</span>
                           <span className="agenda-meta truncate">
-                            {formatWeekday(d)} {formatDayMonth(d)} · {TYPE_LABELS[p.type]}
-                            {p.packingHint ? ` · ${p.packingHint}` : ""}
+                            {formatAgendaDay(d)} · {formatTimeLabel(ev.time)} · {kind}
                           </span>
                         </div>
                         <button
                           type="button"
                           className="btn btn-text"
-                          aria-label={`Remove ${p.name}`}
+                          aria-label={`Remove ${name}`}
                           onClick={() => removeEvent(ev.id)}
                         >
                           Remove
@@ -448,6 +549,9 @@ export default function WeekendApp() {
                 {openTodoCount} open
               </p>
             </div>
+            <p className="todo-clear-cue">
+              Done items <strong>clear end of weekend</strong> (Sunday night).
+            </p>
             <ul className="todo-list">
               {todos.map((t) => (
                 <li key={t.id}>

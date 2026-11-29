@@ -103,3 +103,30 @@ export function monthGrid(anchor: Date): MonthCell[] {
 }
 
 export const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
+
+/** Upcoming/current Sunday date key from `from` (weekend end for clear-on). */
+export function sundayOfWeek(from = new Date()): string {
+  const x = new Date(from);
+  x.setHours(12, 0, 0, 0);
+  const day = x.getDay();
+  const add = day === 0 ? 0 : 7 - day;
+  x.setDate(x.getDate() + add);
+  return toDateKey(x);
+}
+
+/** Format "HH:mm" (24h) as e.g. 10:30 AM */
+export function formatTimeLabel(time: string, locale = "en-HK"): string {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(time.trim());
+  if (!m) return time;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  if (!Number.isFinite(h) || !Number.isFinite(min)) return time;
+  const d = new Date(2000, 0, 1, h, min);
+  return new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(d);
+}
+
+export function formatAgendaDay(d: Date, locale = "en-HK"): string {
+  const wd = formatWeekday(d, locale);
+  const day = new Intl.DateTimeFormat(locale, { day: "numeric" }).format(d);
+  return `${wd} ${day}`;
+}

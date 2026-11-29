@@ -290,6 +290,83 @@ body {
   white-space: nowrap;
 }
 
+.todo-clear-cue {
+  margin: -0.15rem 0 0.45rem;
+  font-size: 0.72rem;
+  color: var(--ink-soft);
+  line-height: 1.35;
+}
+
+.todo-clear-cue strong {
+  font-weight: 650;
+  color: rgba(26, 47, 74, 0.78);
+}
+
+/* B2 compact add-own-event composer */
+.add-event-b2 {
+  margin: 0.7rem 0 0;
+  padding: 0.6rem 0.65rem 0.7rem;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.5);
+  border: 1px solid rgba(26, 47, 74, 0.1);
+}
+
+.add-event-b2-label {
+  margin: 0 0 0.4rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.add-event-b2-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.add-event-b2-row input[type="text"] {
+  flex: 1 1 9rem;
+  min-width: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(26, 47, 74, 0.14);
+  background: rgba(255, 255, 255, 0.75);
+  padding: 0.4rem 0.7rem;
+  font: inherit;
+  font-size: 0.84rem;
+  color: var(--navy);
+}
+
+.add-event-b2-row input[type="date"],
+.add-event-b2-row input[type="time"] {
+  flex: 0 0 auto;
+  border-radius: 999px;
+  border: 1px solid rgba(26, 47, 74, 0.14);
+  background: rgba(255, 255, 255, 0.75);
+  padding: 0.38rem 0.55rem;
+  font: inherit;
+  font-size: 0.8rem;
+  color: var(--navy);
+}
+
+.add-event-b2-row input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.add-event-b2-btn {
+  flex: 0 0 auto;
+  padding: 0.4rem 0.85rem;
+  font-size: 0.84rem;
+}
+
+.add-event-b2-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .todo-list {
   list-style: none;
   margin: 0;
