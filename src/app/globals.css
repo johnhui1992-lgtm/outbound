@@ -320,22 +320,24 @@ body {
   color: var(--ink-soft);
 }
 
+/* Match B — single compact horizontal row, roomier gap, heavier Add */
 .add-event-b2-row {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
+  flex-wrap: nowrap;
+  gap: 0.42rem;
   align-items: center;
 }
 
 .add-event-b2-row input[type="text"] {
-  flex: 1 1 9rem;
+  flex: 1 1 auto;
   min-width: 0;
   border-radius: 999px;
   border: 1px solid rgba(26, 47, 74, 0.14);
-  background: rgba(255, 255, 255, 0.75);
-  padding: 0.4rem 0.7rem;
+  background: rgba(255, 255, 255, 0.88);
+  padding: 0.42rem 0.78rem;
   font: inherit;
-  font-size: 0.84rem;
+  font-size: 0.82rem;
+  font-weight: 550;
   color: var(--navy);
 }
 
@@ -344,10 +346,10 @@ body {
   flex: 0 0 auto;
   border-radius: 999px;
   border: 1px solid rgba(26, 47, 74, 0.14);
-  background: rgba(255, 255, 255, 0.75);
-  padding: 0.38rem 0.55rem;
+  background: rgba(255, 255, 255, 0.88);
+  padding: 0.4rem 0.55rem;
   font: inherit;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   color: var(--navy);
 }
 
@@ -358,8 +360,14 @@ body {
 
 .add-event-b2-btn {
   flex: 0 0 auto;
-  padding: 0.4rem 0.85rem;
-  font-size: 0.84rem;
+  margin-top: 0 !important;
+  padding: 0.42rem 0.95rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+  background: var(--navy);
+  color: var(--foam);
+  border-color: var(--navy-deep);
 }
 
 .add-event-b2-btn:disabled {
@@ -1148,7 +1156,7 @@ body {
   font-size: 0.9rem;
 }
 
-.calendar-panel .btn-solid {
+.calendar-panel .btn-solid:not(.add-event-b2-btn) {
   margin-top: 1rem;
 }
 
