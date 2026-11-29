@@ -40,5 +40,3 @@ export type CalendarEvent = {
 };
 
 export type PackingItem = "water" | "snacks" | "wipes";
-
-export type AppTab = "map" | "list" | "calendar" | "prefs";

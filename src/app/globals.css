@@ -83,9 +83,13 @@ body {
   padding:
     max(0.85rem, env(safe-area-inset-top))
     max(1rem, env(safe-area-inset-right))
-    calc(4.6rem + env(safe-area-inset-bottom))
+    max(1.5rem, env(safe-area-inset-bottom))
     max(1rem, env(safe-area-inset-left));
   overflow-x: hidden;
+}
+
+.shell--home {
+  padding-bottom: max(1.75rem, env(safe-area-inset-bottom));
 }
 
 .shell--loading {
@@ -164,13 +168,26 @@ body {
   line-height: 1.2;
 }
 
+.header-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-top: 0.85rem;
+}
+
 .age-chip-wrap {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  margin-top: 0.85rem;
   z-index: 5;
+}
+
+.prefs-chip {
+  padding-left: 0.85rem;
+  padding-right: 0.85rem;
 }
 
 .age-backdrop {
@@ -269,7 +286,7 @@ body {
   color: var(--navy);
 }
 
-/* —— Main layout —— */
+/* —— Main layout: suggestions | calendar —— */
 .main {
   max-width: 52rem;
   margin: 0 auto;
@@ -277,98 +294,22 @@ body {
   gap: 0.85rem;
 }
 
-@media (min-width: 960px) {
-  .main {
-    max-width: 70rem;
-    grid-template-columns: 1.15fr 0.95fr;
+.main--split {
+  max-width: 70rem;
+}
+
+.suggest-col {
+  display: grid;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+@media (min-width: 900px) {
+  .main--split {
+    grid-template-columns: 1.05fr 0.95fr;
     align-items: start;
     gap: 1.1rem 1.5rem;
   }
-
-  .map-stage {
-    grid-column: 1;
-    grid-row: 1 / span 2;
-  }
-
-  .chips {
-    grid-column: 2;
-  }
-
-  .featured,
-  .featured--empty,
-  .place-list {
-    grid-column: 2;
-  }
-}
-
-/* —— Map —— */
-.map-stage {
-  position: relative;
-}
-
-.stylized-map {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 16 / 10;
-  max-height: min(48vh, 420px);
-  margin: 0 auto;
-  border-radius: 18px;
-  overflow: hidden;
-  background: rgba(255, 250, 242, 0.35);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  border: 1px solid rgba(255, 255, 255, 0.45);
-  box-shadow: var(--shadow);
-}
-
-.stylized-map-plate {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  object-position: center;
-  opacity: 0.92;
-  filter: saturate(0.85) contrast(0.95) brightness(1.05);
-  pointer-events: none;
-  user-select: none;
-}
-
-.stylized-map-svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.map-pin:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 2px;
-}
-
-.map-chrome {
-  position: absolute;
-  right: 0.55rem;
-  bottom: 0.55rem;
-  pointer-events: none;
-}
-
-.map-zoom {
-  display: grid;
-  gap: 2px;
-  background: rgba(255, 255, 255, 0.75);
-  border-radius: 8px;
-  overflow: hidden;
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: var(--navy);
-}
-
-.map-zoom span {
-  display: grid;
-  place-items: center;
-  width: 1.7rem;
-  height: 1.5rem;
 }
 
 /* —— Category chips —— */
@@ -944,10 +885,51 @@ body {
   color: var(--foam);
 }
 
+.prefs-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: color-mix(in srgb, var(--navy-deep) 40%, transparent);
+  display: grid;
+  place-items: end center;
+  padding: 0;
+  overscroll-behavior: contain;
+}
+
+@media (min-width: 640px) {
+  .prefs-backdrop {
+    place-items: center;
+    padding: 1.5rem;
+  }
+}
+
+.prefs-sheet {
+  width: min(28rem, 100%);
+  max-height: min(88dvh, 40rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 18px 18px 0 0;
+  margin: 0;
+}
+
+@media (min-width: 640px) {
+  .prefs-sheet {
+    border-radius: 18px;
+  }
+}
+
+.prefs-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+}
+
 .toast {
   position: fixed;
   left: 50%;
-  bottom: calc(4.8rem + env(safe-area-inset-bottom));
+  bottom: max(1.25rem, env(safe-area-inset-bottom));
   transform: translateX(-50%);
   z-index: 50;
   padding: 0.65rem 1rem;

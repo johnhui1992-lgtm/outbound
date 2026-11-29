@@ -4,7 +4,7 @@ Hong Kong family weekend ideas for a parent and young child — harbour walks, l
 
 ## Look
 
-Matches the OUTBOUND design ref: beach/skyline full-bleed photo, navy wordmark + gold star + cursive tagline, soft translucent HK map with teardrop pins, featured place card, category chips, bottom Map / List / Calendar / Prefs tabs.
+Matches the OUTBOUND design ref look: beach/skyline full-bleed photo, navy wordmark + gold star + cursive tagline, featured place card, category chips. One page — suggestions beside the family calendar (no map).
 
 ## Features
 

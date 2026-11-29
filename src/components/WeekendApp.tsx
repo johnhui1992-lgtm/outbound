@@ -28,7 +28,6 @@ import {
   savePrefs,
 } from "@/lib/storage";
 import type {
-  AppTab,
   CalendarEvent,
   CategoryFilter,
   District,
@@ -36,7 +35,6 @@ import type {
   Place,
   Prefs,
 } from "@/lib/types";
-import { StylizedHkMap } from "./StylizedHkMap";
 
 const PACKING_LABELS: Record<PackingItem, string> = {
   water: "Water",
@@ -79,9 +77,9 @@ export default function WeekendApp() {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [place, setPlace] = useState<Place | null>(null);
   const [selectedDate, setSelectedDate] = useState(() => toDateKey(nextSaturday()));
-  const [tab, setTab] = useState<AppTab>("map");
   const [category, setCategory] = useState<CategoryFilter>("more");
   const [ageOpen, setAgeOpen] = useState(false);
+  const [prefsOpen, setPrefsOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [announce, setAnnounce] = useState("");
 
@@ -94,7 +92,6 @@ export default function WeekendApp() {
     setPrefs(p);
     setPacking(pk);
     setEvents(ev);
-    // Prefer harbour Christmas as the first featured when in season window vibe
     const seasonal = pickSuggestion(a, p, "seasonal", undefined, 1);
     setPlace(seasonal ?? pickSuggestion(a, p, "more", undefined, a * 100 + ev.length));
     setCategory(seasonal ? "seasonal" : "more");
@@ -137,7 +134,6 @@ export default function WeekendApp() {
     setCategory(id);
     const next = pickSuggestion(age, prefs, id, undefined, Date.now());
     setPlace(next);
-    if (tab !== "map" && tab !== "list") setTab("map");
   };
 
   const togglePacking = (item: PackingItem) => {
@@ -185,7 +181,6 @@ export default function WeekendApp() {
     saveEvents(next);
     setToast("Added to family calendar");
     setAnnounce(`Added ${place.name}`);
-    setTab("calendar");
   };
 
   const removeEvent = (id: string) => {
@@ -213,14 +208,6 @@ export default function WeekendApp() {
     }
   };
 
-  const selectPlace = (id: string) => {
-    const p = getPlace(id);
-    if (p) {
-      setPlace(p);
-      setTab("map");
-    }
-  };
-
   const eventForDay = (key: string) => events.find((e) => e.date === key);
 
   if (!hydrated) {
@@ -232,7 +219,7 @@ export default function WeekendApp() {
   }
 
   return (
-    <div className="shell">
+    <div className="shell shell--home">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         className="bg-photo"
@@ -254,268 +241,259 @@ export default function WeekendApp() {
         </div>
         <p className="tagline">Weekend places for your family</p>
 
-        <div className="age-chip-wrap">
+        <div className="header-chips">
+          <div className="age-chip-wrap">
+            <button
+              type="button"
+              className="age-chip"
+              aria-expanded={ageOpen}
+              aria-controls={agePanelId}
+              onClick={() => {
+                setPrefsOpen(false);
+                setAgeOpen((o) => !o);
+              }}
+            >
+              <span className="age-face" aria-hidden="true">
+                ☺
+              </span>
+              <span>Son {ageLabel(age)}</span>
+            </button>
+            {ageOpen ? (
+              <>
+                <button
+                  type="button"
+                  className="age-backdrop"
+                  aria-label="Close age dial"
+                  onClick={() => setAgeOpen(false)}
+                />
+                <div id={agePanelId} className="age-panel" role="dialog" aria-label="Child’s age">
+                  <label className="age-label" htmlFor="age-dial">
+                    Child’s age
+                  </label>
+                  <div className="age-row">
+                    <input
+                      id="age-dial"
+                      className="age-dial"
+                      type="range"
+                      min={0.5}
+                      max={12}
+                      step={0.5}
+                      value={age}
+                      name="child-age"
+                      autoComplete="off"
+                      aria-valuetext={ageLabel(age)}
+                      onChange={(e) => onAgeChange(Number(e.target.value))}
+                    />
+                    <span className="age-value" aria-hidden="true">
+                      {ageLabel(age)}
+                    </span>
+                  </div>
+                </div>
+              </>
+            ) : null}
+          </div>
+
           <button
             type="button"
-            className="age-chip"
-            aria-expanded={ageOpen}
-            aria-controls={agePanelId}
-            onClick={() => setAgeOpen((o) => !o)}
+            className="age-chip prefs-chip"
+            aria-expanded={prefsOpen}
+            aria-controls="prefs-panel"
+            onClick={() => {
+              setAgeOpen(false);
+              setPrefsOpen((o) => !o);
+            }}
           >
-            <span className="age-face" aria-hidden="true">
-              ☺
-            </span>
-            <span>
-              Son {ageLabel(age)}
-            </span>
+            Prefs
           </button>
-          {ageOpen ? (
-            <>
-              <button
-                type="button"
-                className="age-backdrop"
-                aria-label="Close age dial"
-                onClick={() => setAgeOpen(false)}
-              />
-              <div id={agePanelId} className="age-panel" role="dialog" aria-label="Child’s age">
-                <label className="age-label" htmlFor="age-dial">
-                  Child’s age
-                </label>
-                <div className="age-row">
-                  <input
-                    id="age-dial"
-                    className="age-dial"
-                    type="range"
-                    min={0.5}
-                    max={12}
-                    step={0.5}
-                    value={age}
-                    name="child-age"
-                    autoComplete="off"
-                    aria-valuetext={ageLabel(age)}
-                    onChange={(e) => onAgeChange(Number(e.target.value))}
-                  />
-                  <span className="age-value" aria-hidden="true">
-                    {ageLabel(age)}
-                  </span>
-                </div>
-              </div>
-            </>
-          ) : null}
         </div>
       </header>
 
-      <main id="main" className="main">
-        {tab === "map" || tab === "list" ? (
-          <>
-            {tab === "map" ? (
-              <section className="map-stage" aria-label="Hong Kong map">
-                <StylizedHkMap
-                  places={matched.length ? matched : filterPlaces(age, prefs, "more")}
-                  selectedId={place?.id}
-                  onSelect={selectPlace}
-                />
-              </section>
-            ) : null}
+      <main id="main" className="main main--split">
+        <div className="suggest-col">
+          <div className="chips" role="toolbar" aria-label="Place categories">
+            {CATEGORY_CHIPS.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                className={`chip${category === c.id ? " is-active" : ""}`}
+                aria-pressed={category === c.id}
+                onClick={() => onCategory(c.id)}
+              >
+                {c.label}
+              </button>
+            ))}
+          </div>
 
-            <div className="chips" role="toolbar" aria-label="Place categories">
-              {CATEGORY_CHIPS.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  className={`chip${category === c.id ? " is-active" : ""}`}
-                  aria-pressed={category === c.id}
-                  onClick={() => onCategory(c.id)}
-                >
-                  {c.label}
-                </button>
-              ))}
+          {place ? (
+            <article className="featured" aria-live="polite">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                className="featured-photo"
+                src={place.thumb}
+                alt=""
+                width={648}
+                height={422}
+              />
+              <div className="featured-scrim" aria-hidden="true" />
+              <div className="featured-body">
+                <p className="featured-kicker">Featured</p>
+                <h2 className="featured-title">{place.name}</h2>
+                <p className="featured-loc">
+                  <span aria-hidden="true">📍 </span>
+                  {place.area}
+                </p>
+                <p className="featured-blurb">{place.blurb}</p>
+                {place.packingHint ? (
+                  <p className="featured-hint">Tip: {place.packingHint}</p>
+                ) : null}
+
+                <fieldset className="packing">
+                  <legend>Packing</legend>
+                  <div className="packing-row">
+                    {(Object.keys(PACKING_LABELS) as PackingItem[]).map((item) => {
+                      const checked = packing.includes(item);
+                      return (
+                        <label key={item} className={`pack-chip${checked ? " is-on" : ""}`}>
+                          <input
+                            type="checkbox"
+                            name="packing"
+                            value={item}
+                            checked={checked}
+                            onChange={() => togglePacking(item)}
+                          />
+                          {PACKING_LABELS[item]}
+                        </label>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+
+                <div className="featured-actions">
+                  <button type="button" className="btn btn-ghost-light" onClick={suggestAnother}>
+                    Suggest another
+                  </button>
+                  <button type="button" className="btn btn-ghost-light" onClick={sharePlace}>
+                    Share
+                  </button>
+                  <button type="button" className="btn btn-ghost-light" onClick={addToCalendar}>
+                    Add to calendar
+                  </button>
+                </div>
+              </div>
+            </article>
+          ) : (
+            <div className="featured featured--empty">
+              <p>No places match. Open Prefs or pick More.</p>
+              <button type="button" className="btn btn-solid" onClick={() => setPrefsOpen(true)}>
+                Open Prefs
+              </button>
             </div>
+          )}
+        </div>
 
-            {tab === "list" ? (
-              <section className="place-list" aria-labelledby="list-heading">
-                <h2 id="list-heading" className="panel-title">
-                  Places
-                </h2>
-                <ul className="list-rows">
-                  {matched.map((p) => (
-                    <li key={p.id}>
+        <section className="calendar-panel glass-panel" aria-labelledby="cal-heading">
+          <h2 id="cal-heading" className="panel-title">
+            Family calendar
+          </h2>
+          <p className="panel-lede">
+            {formatLongDate(new Date(selectedDate + "T12:00:00"))} — add the featured place.
+          </p>
+          <ul className="week-strip" role="list">
+            {week.map((d) => {
+              const key = toDateKey(d);
+              const selected = key === selectedDate;
+              const ev = eventForDay(key);
+              const evPlace = ev ? getPlace(ev.placeId) : undefined;
+              return (
+                <li key={key}>
+                  <button
+                    type="button"
+                    className={`day-chip${selected ? " is-selected" : ""}${ev ? " has-event" : ""}`}
+                    aria-pressed={selected}
+                    aria-label={`${formatWeekday(d)} ${formatDayMonth(d)}${evPlace ? `, planned: ${evPlace.name}` : ""}`}
+                    onClick={() => setSelectedDate(key)}
+                  >
+                    <span className="day-wd">{formatWeekday(d)}</span>
+                    <span className="day-num">{formatDayMonth(d)}</span>
+                    {evPlace ? (
+                      <span className="day-plan">{evPlace.nameZh}</span>
+                    ) : (
+                      <span className="day-plan day-plan--empty">—</span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {events.length > 0 ? (
+            <ul className="event-list">
+              {events
+                .slice()
+                .sort((a, b) => a.date.localeCompare(b.date))
+                .map((ev) => {
+                  const p = getPlace(ev.placeId);
+                  if (!p) return null;
+                  return (
+                    <li key={ev.id} className="event-row">
+                      <div className="event-text min-w-0">
+                        <span className="event-date">
+                          {formatLongDate(new Date(ev.date + "T12:00:00"))}
+                        </span>
+                        <span className="event-place truncate">
+                          {p.name} · {TYPE_LABELS[p.type]}
+                        </span>
+                      </div>
                       <button
                         type="button"
-                        className={`list-row${place?.id === p.id ? " is-selected" : ""}`}
-                        onClick={() => selectPlace(p.id)}
+                        className="btn btn-text"
+                        aria-label={`Remove ${p.name}`}
+                        onClick={() => removeEvent(ev.id)}
                       >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={p.thumb} alt="" width={56} height={42} loading="lazy" />
-                        <span className="list-text min-w-0">
-                          <span className="list-name truncate">{p.name}</span>
-                          <span className="list-meta truncate">
-                            {TYPE_LABELS[p.type]} · {p.area}
-                          </span>
-                        </span>
+                        Remove
                       </button>
                     </li>
-                  ))}
-                </ul>
-                {matched.length === 0 ? (
-                  <p className="empty-note">No matches — try More or Prefs.</p>
-                ) : null}
-              </section>
-            ) : null}
-
-            {place ? (
-              <article className="featured" aria-live="polite">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  className="featured-photo"
-                  src={place.thumb}
-                  alt=""
-                  width={648}
-                  height={422}
-                />
-                <div className="featured-scrim" aria-hidden="true" />
-                <div className="featured-body">
-                  <p className="featured-kicker">Featured</p>
-                  <h2 className="featured-title">{place.name}</h2>
-                  <p className="featured-loc">
-                    <span aria-hidden="true">📍 </span>
-                    {place.area}
-                  </p>
-                  <p className="featured-blurb">{place.blurb}</p>
-                  {place.packingHint ? (
-                    <p className="featured-hint">Tip: {place.packingHint}</p>
-                  ) : null}
-
-                  <fieldset className="packing">
-                    <legend>Packing</legend>
-                    <div className="packing-row">
-                      {(Object.keys(PACKING_LABELS) as PackingItem[]).map((item) => {
-                        const checked = packing.includes(item);
-                        return (
-                          <label key={item} className={`pack-chip${checked ? " is-on" : ""}`}>
-                            <input
-                              type="checkbox"
-                              name="packing"
-                              value={item}
-                              checked={checked}
-                              onChange={() => togglePacking(item)}
-                            />
-                            {PACKING_LABELS[item]}
-                          </label>
-                        );
-                      })}
-                    </div>
-                  </fieldset>
-
-                  <div className="featured-actions">
-                    <button type="button" className="btn btn-ghost-light" onClick={suggestAnother}>
-                      Suggest another
-                    </button>
-                    <button type="button" className="btn btn-ghost-light" onClick={sharePlace}>
-                      Share
-                    </button>
-                    <button type="button" className="btn btn-ghost-light" onClick={addToCalendar}>
-                      Add to calendar
-                    </button>
-                  </div>
-                </div>
-              </article>
-            ) : (
-              <div className="featured featured--empty">
-                <p>No places match. Open Prefs or pick More.</p>
-                <button type="button" className="btn btn-solid" onClick={() => setTab("prefs")}>
-                  Open Prefs
-                </button>
-              </div>
-            )}
-          </>
-        ) : null}
-
-        {tab === "calendar" ? (
-          <section className="calendar-panel glass-panel" aria-labelledby="cal-heading">
-            <h2 id="cal-heading" className="panel-title">
-              Family calendar
-            </h2>
-            <p className="panel-lede">
-              {formatLongDate(new Date(selectedDate + "T12:00:00"))} — add the featured place
-              from Map.
-            </p>
-            <ul className="week-strip" role="list">
-              {week.map((d) => {
-                const key = toDateKey(d);
-                const selected = key === selectedDate;
-                const ev = eventForDay(key);
-                const evPlace = ev ? getPlace(ev.placeId) : undefined;
-                return (
-                  <li key={key}>
-                    <button
-                      type="button"
-                      className={`day-chip${selected ? " is-selected" : ""}${ev ? " has-event" : ""}`}
-                      aria-pressed={selected}
-                      aria-label={`${formatWeekday(d)} ${formatDayMonth(d)}${evPlace ? `, planned: ${evPlace.name}` : ""}`}
-                      onClick={() => setSelectedDate(key)}
-                    >
-                      <span className="day-wd">{formatWeekday(d)}</span>
-                      <span className="day-num">{formatDayMonth(d)}</span>
-                      {evPlace ? (
-                        <span className="day-plan">{evPlace.nameZh}</span>
-                      ) : (
-                        <span className="day-plan day-plan--empty">—</span>
-                      )}
-                    </button>
-                  </li>
-                );
-              })}
+                  );
+                })}
             </ul>
-            {events.length > 0 ? (
-              <ul className="event-list">
-                {events
-                  .slice()
-                  .sort((a, b) => a.date.localeCompare(b.date))
-                  .map((ev) => {
-                    const p = getPlace(ev.placeId);
-                    if (!p) return null;
-                    return (
-                      <li key={ev.id} className="event-row">
-                        <div className="event-text min-w-0">
-                          <span className="event-date">
-                            {formatLongDate(new Date(ev.date + "T12:00:00"))}
-                          </span>
-                          <span className="event-place truncate">
-                            {p.name} · {TYPE_LABELS[p.type]}
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          className="btn btn-text"
-                          aria-label={`Remove ${p.name}`}
-                          onClick={() => removeEvent(ev.id)}
-                        >
-                          Remove
-                        </button>
-                      </li>
-                    );
-                  })}
-              </ul>
-            ) : (
-              <p className="empty-note">Nothing planned yet.</p>
-            )}
-            {place ? (
-              <button type="button" className="btn btn-solid" onClick={addToCalendar}>
-                Add “{place.name}” to selected day
-              </button>
-            ) : null}
-          </section>
-        ) : null}
+          ) : (
+            <p className="empty-note">Nothing planned yet.</p>
+          )}
+        </section>
+      </main>
 
-        {tab === "prefs" ? (
-          <section
-            className="prefs-panel glass-panel"
+      {prefsOpen ? (
+        <div
+          className="prefs-backdrop"
+          role="presentation"
+          onClick={() => setPrefsOpen(false)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setPrefsOpen(false);
+          }}
+        >
+          <div
+            id="prefs-panel"
+            className="prefs-sheet glass-panel"
+            role="dialog"
+            aria-modal="true"
             aria-labelledby={prefsTitleId}
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setPrefsOpen(false);
+            }}
           >
-            <h2 id={prefsTitleId} className="panel-title">
-              Preferences
-            </h2>
+            <div className="prefs-head">
+              <h2 id={prefsTitleId} className="panel-title">
+                Preferences
+              </h2>
+              <button
+                type="button"
+                className="btn btn-text"
+                aria-label="Close preferences"
+                onClick={() => setPrefsOpen(false)}
+              >
+                Close
+              </button>
+            </div>
             <label className="pref-check">
               <input
                 type="checkbox"
@@ -545,33 +523,9 @@ export default function WeekendApp() {
               </div>
             </fieldset>
             <p className="prefs-foot">{matched.length} places match right now.</p>
-          </section>
-        ) : null}
-      </main>
-
-      <nav className="tabbar" aria-label="Primary">
-        {(
-          [
-            ["map", "Map"],
-            ["list", "List"],
-            ["calendar", "Calendar"],
-            ["prefs", "Prefs"],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            className={`tab${tab === id ? " is-active" : ""}`}
-            aria-current={tab === id ? "page" : undefined}
-            onClick={() => setTab(id)}
-          >
-            <span className="tab-icon" aria-hidden="true">
-              {id === "map" ? "◎" : id === "list" ? "☰" : id === "calendar" ? "▦" : "♡"}
-            </span>
-            {label}
-          </button>
-        ))}
-      </nav>
+          </div>
+        </div>
+      ) : null}
 
       <div className="sr-only" aria-live="polite">
         {announce}
