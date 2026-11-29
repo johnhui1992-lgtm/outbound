@@ -147,12 +147,12 @@ button {
 .ob-bg {
   position: fixed;
   inset: 0;
-  /* Bias crop so beach + water + skyline read in gaps around glass */
+  /* Restored pre–beach-swap plate framing */
   background:
-    linear-gradient(180deg, rgba(255, 250, 240, 0.02), rgba(210, 225, 232, 0.05)),
-    url("/hk-bg.jpg") 42% 58% / cover no-repeat;
-  transform: scale(1.02);
-  filter: saturate(1.1) brightness(1.04);
+    linear-gradient(180deg, rgba(255, 250, 240, 0.08), rgba(200, 220, 230, 0.12)),
+    url("/hk-bg.jpg") center / cover no-repeat;
+  transform: scale(1.03);
+  filter: saturate(1.04) brightness(1.02);
   z-index: 0;
 }
 
@@ -183,34 +183,17 @@ button {
 .ob-brand {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
   color: var(--navy);
 }
 
-.ob-brand-mark {
-  width: 28px;
-  height: 28px;
-}
-
-.ob-brand-text {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.05;
-}
-
-.ob-brand-name {
-  font-family: var(--font-display);
-  font-weight: 600;
-  font-size: 1.2rem;
-  letter-spacing: 0.01em;
-}
-
-.ob-brand-sub {
-  font-size: 0.62rem;
-  letter-spacing: 0.12em;
-  opacity: 0.68;
-  font-weight: 650;
-  text-transform: none;
+.ob-brand-logo {
+  display: block;
+  height: 36px;
+  width: auto;
+  max-width: min(220px, 42vw);
+  object-fit: contain;
+  object-position: left center;
+  user-select: none;
 }
 
 .header-chips {

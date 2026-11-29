@@ -7,7 +7,6 @@ import { loadEvents, loadPrefs, saveEvents, savePrefs } from "@/lib/storage";
 import type { Place, Prefs, UserEvent } from "@/lib/types";
 import { CalendarPanel, type CalMode } from "./CalendarPanel";
 import {
-  MountainMark,
   SnackIcon,
   SunCloudIcon,
   WaterBottleIcon,
@@ -230,11 +229,15 @@ export function OutBoundApp() {
       <div className="ob-content">
         <header className="ob-header single">
           <div className="ob-brand">
-            <MountainMark className="ob-brand-mark" />
-            <span className="ob-brand-text" translate="no">
-              <span className="ob-brand-name">OutBound</span>
-              <span className="ob-brand-sub">Hong Kong</span>
-            </span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              className="ob-brand-logo"
+              src="/outbound-wordmark.png"
+              alt="OUTBOUND"
+              width={220}
+              height={56}
+              draggable={false}
+            />
           </div>
           <div className="header-chips">
             <button
