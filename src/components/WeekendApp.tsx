@@ -339,6 +339,65 @@ export default function WeekendApp() {
 
   const eventsForDay = (key: string) => events.filter((e) => e.date === key);
 
+  const addEventComposer = (
+    <form
+      className="add-event-b2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        addCustomEvent();
+      }}
+    >
+      <p className="add-event-b2-label">
+        Add my own event · {formatAgendaDay(parseDateKey(customDate || selectedDate))}
+      </p>
+      <div className="add-event-b2-row">
+        <label className="sr-only" htmlFor="custom-title">
+          Event title
+        </label>
+        <input
+          id="custom-title"
+          type="text"
+          value={customTitle}
+          maxLength={80}
+          placeholder="Event title"
+          onChange={(e) => setCustomTitle(e.target.value)}
+        />
+        <label className="sr-only" htmlFor="custom-date">
+          Date
+        </label>
+        <input
+          id="custom-date"
+          type="date"
+          value={customDate}
+          onChange={(e) => {
+            const v = e.target.value;
+            setCustomDate(v);
+            if (v) {
+              setSelectedDate(v);
+              setViewMonth(startOfMonth(parseDateKey(v)));
+            }
+          }}
+        />
+        <label className="sr-only" htmlFor="custom-time">
+          Time
+        </label>
+        <input
+          id="custom-time"
+          type="time"
+          value={customTime}
+          onChange={(e) => setCustomTime(e.target.value || "10:30")}
+        />
+        <button
+          type="submit"
+          className="btn btn-solid add-event-b2-btn"
+          disabled={!customTitle.trim()}
+        >
+          Add
+        </button>
+      </div>
+    </form>
+  );
+
   if (!hydrated) {
     return (
       <div className="shell shell--loading" aria-busy="true">
@@ -449,63 +508,6 @@ export default function WeekendApp() {
             })}
           </div>
 
-          <form
-            className="add-event-b2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              addCustomEvent();
-            }}
-          >
-            <p className="add-event-b2-label">
-              Add my own event · {formatAgendaDay(parseDateKey(customDate || selectedDate))}
-            </p>
-            <div className="add-event-b2-row">
-              <label className="sr-only" htmlFor="custom-title">
-                Event title
-              </label>
-              <input
-                id="custom-title"
-                type="text"
-                value={customTitle}
-                maxLength={80}
-                placeholder="Event title"
-                onChange={(e) => setCustomTitle(e.target.value)}
-              />
-              <label className="sr-only" htmlFor="custom-date">
-                Date
-              </label>
-              <input
-                id="custom-date"
-                type="date"
-                value={customDate}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  setCustomDate(v);
-                  if (v) {
-                    setSelectedDate(v);
-                    setViewMonth(startOfMonth(parseDateKey(v)));
-                  }
-                }}
-              />
-              <label className="sr-only" htmlFor="custom-time">
-                Time
-              </label>
-              <input
-                id="custom-time"
-                type="time"
-                value={customTime}
-                onChange={(e) => setCustomTime(e.target.value || "10:30")}
-              />
-              <button
-                type="submit"
-                className="btn btn-solid add-event-b2-btn"
-                disabled={!customTitle.trim()}
-              >
-                Add
-              </button>
-            </div>
-          </form>
-
           <div className="agenda-wrap">
             <div className="agenda-sticky">
               <p className="agenda-heading">AGENDA · {formatMonthUpper(viewMonth)}</p>
@@ -604,22 +606,25 @@ export default function WeekendApp() {
             </form>
           </section>
 
-          <div className="chips" role="toolbar" aria-label="Place categories">
-            {CATEGORY_CHIPS.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                className={`chip${category === c.id ? " is-active" : ""}`}
-                aria-pressed={category === c.id}
-                onClick={() => onCategory(c.id)}
-              >
-                {c.label}
-              </button>
-            ))}
-          </div>
+          <section className="suggestions-card glass-panel">
+            {addEventComposer}
 
-          {place ? (
-            <article className="featured" aria-live="polite">
+            <div className="chips" role="toolbar" aria-label="Place categories">
+              {CATEGORY_CHIPS.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  className={`chip${category === c.id ? " is-active" : ""}`}
+                  aria-pressed={category === c.id}
+                  onClick={() => onCategory(c.id)}
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
+
+            {place ? (
+              <article className="featured" aria-live="polite">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 className="featured-photo"
@@ -682,7 +687,8 @@ export default function WeekendApp() {
                 Open Prefs
               </button>
             </div>
-          )}
+            )}
+          </section>
         </div>
       </main>
 
