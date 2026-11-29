@@ -30,16 +30,19 @@ import {
   loadEvents,
   loadPacking,
   loadPrefs,
+  loadTodos,
   saveAge,
   saveEvents,
   savePacking,
   savePrefs,
+  saveTodos,
 } from "@/lib/storage";
 import type {
   CalendarEvent,
   CategoryFilter,
   District,
   PackingItem,
+  PersonalTodo,
   Place,
   Prefs,
 } from "@/lib/types";
@@ -82,6 +85,8 @@ export default function WeekendApp() {
   }));
   const [packing, setPacking] = useState<PackingItem[]>(["water", "snacks", "wipes"]);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
+  const [todos, setTodos] = useState<PersonalTodo[]>([]);
+  const [todoDraft, setTodoDraft] = useState("");
   const [place, setPlace] = useState<Place | null>(null);
   const [selectedDate, setSelectedDate] = useState(() => toDateKey(nextSaturday()));
   const [viewMonth, setViewMonth] = useState(() => startOfMonth(nextSaturday()));
@@ -94,6 +99,7 @@ export default function WeekendApp() {
     const a = loadAge();
     const p = loadPrefs();
     const pk = loadPacking();
+    const td = loadTodos();
     const month = startOfMonth(nextSaturday());
     let ev = loadEvents();
     if (ev.length === 0) {
@@ -103,6 +109,8 @@ export default function WeekendApp() {
     setAge(a);
     setPrefs(p);
     setPacking(pk);
+    setTodos(td);
+    saveTodos(td);
     setEvents(ev);
     setViewMonth(month);
     setSelectedDate(firstWeekendKey(month));
@@ -238,6 +246,33 @@ export default function WeekendApp() {
     setEvents(next);
     saveEvents(next);
     setAnnounce("Removed from calendar");
+  };
+
+  const openTodoCount = useMemo(() => todos.filter((t) => !t.done).length, [todos]);
+
+  const toggleTodo = (id: string) => {
+    setTodos((prev) => {
+      const next = prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t));
+      saveTodos(next);
+      return next;
+    });
+  };
+
+  const addTodo = () => {
+    const text = todoDraft.trim();
+    if (!text) return;
+    const item: PersonalTodo = {
+      id: `todo-${Date.now()}`,
+      text: text.slice(0, 80),
+      done: false,
+    };
+    setTodos((prev) => {
+      const next = [...prev, item];
+      saveTodos(next);
+      return next;
+    });
+    setTodoDraft("");
+    setAnnounce(`Added task: ${item.text}`);
   };
 
   const sharePlace = async () => {
@@ -404,6 +439,56 @@ export default function WeekendApp() {
         </section>
 
         <div className="suggest-col">
+          <section className="todo-card" aria-labelledby="todo-heading">
+            <div className="todo-head">
+              <h2 id="todo-heading" className="todo-title">
+                Personal todo
+              </h2>
+              <p className="todo-sub">
+                {openTodoCount} open
+              </p>
+            </div>
+            <ul className="todo-list">
+              {todos.map((t) => (
+                <li key={t.id}>
+                  <button
+                    type="button"
+                    className={`todo-item${t.done ? " is-done" : ""}`}
+                    aria-pressed={t.done}
+                    onClick={() => toggleTodo(t.id)}
+                  >
+                    <span className="todo-check" aria-hidden="true">
+                      {t.done ? "✓" : ""}
+                    </span>
+                    <span className="todo-text">{t.text}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <form
+              className="todo-add"
+              onSubmit={(e) => {
+                e.preventDefault();
+                addTodo();
+              }}
+            >
+              <label className="sr-only" htmlFor="todo-input">
+                Add a personal task
+              </label>
+              <input
+                id="todo-input"
+                type="text"
+                value={todoDraft}
+                maxLength={80}
+                placeholder="Add a personal task…"
+                onChange={(e) => setTodoDraft(e.target.value)}
+              />
+              <button type="submit" className="btn btn-solid todo-add-btn" disabled={!todoDraft.trim()}>
+                Add
+              </button>
+            </form>
+          </section>
+
           <div className="chips" role="toolbar" aria-label="Place categories">
             {CATEGORY_CHIPS.map((c) => (
               <button

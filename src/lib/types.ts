@@ -40,3 +40,9 @@ export type CalendarEvent = {
 };
 
 export type PackingItem = "water" | "snacks" | "wipes";
+
+export type PersonalTodo = {
+  id: string;
+  text: string;
+  done: boolean;
+};

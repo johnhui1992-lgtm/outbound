@@ -1,4 +1,4 @@
-import type { CalendarEvent, PackingItem, Prefs } from "./types";
+import type { CalendarEvent, PackingItem, PersonalTodo, Prefs } from "./types";
 import { DEFAULT_PREFS } from "./places";
 
 const KEYS = {
@@ -7,7 +7,14 @@ const KEYS = {
   events: "outbound.v3.weekend-events",
   packing: "outbound.v2.packing",
   age: "outbound.v2.age",
+  todos: "outbound.v3.personal-todos",
 } as const;
+
+export const DEFAULT_TODOS: PersonalTodo[] = [
+  { id: "todo-pack", text: "Pack wipes + spare clothes", done: false },
+  { id: "todo-ferry", text: "Book ferry Sat morning", done: true },
+  { id: "todo-camera", text: "Charge camera battery", done: false },
+];
 
 function readJson<T>(key: string, fallback: T): T {
   if (typeof window === "undefined") return fallback;
@@ -67,4 +74,16 @@ export function loadAge(): number {
 export function saveAge(age: number) {
   if (typeof window === "undefined") return;
   localStorage.setItem(KEYS.age, String(age));
+}
+
+export function loadTodos(): PersonalTodo[] {
+  const todos = readJson<PersonalTodo[] | null>(KEYS.todos, null);
+  if (!todos) return DEFAULT_TODOS.map((t) => ({ ...t }));
+  return todos
+    .filter((t) => t && typeof t.id === "string" && typeof t.text === "string")
+    .map((t) => ({ id: t.id, text: t.text, done: Boolean(t.done) }));
+}
+
+export function saveTodos(todos: PersonalTodo[]) {
+  writeJson(KEYS.todos, todos);
 }
