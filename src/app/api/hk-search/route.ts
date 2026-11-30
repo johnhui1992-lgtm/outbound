@@ -47,10 +47,18 @@ function includesQuery(hay: string, q: string): boolean {
   return hay.toLowerCase().includes(q.toLowerCase());
 }
 
-/** Broad weekend/family queries should still surface spots + 行山, not only events. */
+/** Broad weekend/family/nature queries should still surface spots + 行山, not only events. */
 function isGenericWeekendQuery(q: string): boolean {
   if (!q.trim()) return true;
-  return /週末|周末|weekend|户外|outdoor|family|親子|香港|hk\b/i.test(q.trim());
+  return /週末|周末|weekend|户外|outdoor|family|親子|香港|hk\b|nature|大自然|自然|explore|探索|行山|公園|park|green|郊野|trail|hike/i.test(
+    q.trim(),
+  );
+}
+
+function isNatureIntent(q: string): boolean {
+  return /nature|大自然|自然|explore|探索|outdoor|户外|行山|trail|公園|park|green|郊野|hike/i.test(
+    q.trim(),
+  );
 }
 
 function parseCsv(text: string): string[][] {
@@ -261,6 +269,8 @@ function localCatalogHits(q: string, age: number): FreeHit[] {
       meta: `${p.area}${p.shortWalk ? " · Stroller-easy" : ""}`,
       source: "Outbound",
       typeLabel: typeLabelFor(p.type === "hike" ? "hike" : "spot"),
+      lat: p.lat,
+      lng: p.lng,
     }));
 }
 
@@ -310,8 +320,11 @@ async function handleSearch(req: NextRequest) {
   sources.eventhk = await tryEventHk();
 
   const generic = isGenericWeekendQuery(q);
+  const nature = isNatureIntent(q);
   let spotCount = 0;
   let hikeCount = 0;
+  const spotCap = nature ? 8 : 6;
+  const hikeCap = nature ? 6 : 4;
 
   // Spots — attractions + LCSD parks/museums
   try {
@@ -319,7 +332,7 @@ async function handleSearch(req: NextRequest) {
     for (const a of attrs) {
       const hay = `${a.en} ${a.tc} ${a.address} ${a.desc}`;
       if (!(includesQuery(hay, q) || generic)) continue;
-      if (generic && spotCount >= 4) break;
+      if (generic && spotCount >= (nature ? 5 : 4)) break;
       push({
         id: `attr-${a.en.toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]+/gi, "-")}`,
         kind: "spot",
@@ -346,7 +359,7 @@ async function handleSearch(req: NextRequest) {
     for (const p of ranked) {
       const hay = `${p.nameEn} ${p.nameTc} ${p.address} ${p.district}`;
       if (!(includesQuery(hay, q) || generic)) continue;
-      if (generic && spotCount >= 6) break;
+      if (generic && spotCount >= spotCap) break;
       push({
         id: p.id,
         kind: "spot",
@@ -366,9 +379,10 @@ async function handleSearch(req: NextRequest) {
   try {
     const museums = await loadLcsdLayer("lcsd_rcd_1629267205214_78787", "museum");
     for (const m of museums) {
+      if (nature) continue; // nature intent prefers parks/trails over museums
       const hay = `${m.nameEn} ${m.nameTc} ${m.address} ${m.district}`;
       if (!(includesQuery(hay, q) || generic)) continue;
-      if (generic && spotCount >= 8) break;
+      if (generic && spotCount >= spotCap + 2) break;
       push({
         id: m.id,
         kind: "spot",
@@ -380,7 +394,7 @@ async function handleSearch(req: NextRequest) {
       });
       spotCount++;
     }
-    sources.museums = "ok";
+    sources.museums = nature ? "skip" : "ok";
   } catch {
     sources.museums = "fail";
   }
@@ -402,7 +416,7 @@ async function handleSearch(req: NextRequest) {
       if (Number.isFinite(age) && age < 2 && hard) continue;
       const hay = `${t.nameEn} ${t.nameTc} ${t.region} ${t.type} ${t.difficultyEn} ${t.difficultyTc}`;
       if (!(includesQuery(hay, q) || generic)) continue;
-      if (generic && hikeCount >= 4) break;
+      if (generic && hikeCount >= hikeCap) break;
       push({
         id: t.id,
         kind: "hike",
@@ -426,16 +440,22 @@ async function handleSearch(req: NextRequest) {
     sources.local = remoteOk ? "ok" : "ok";
   }
 
-  // Interleave kinds a bit: event / spot / hike preference for flat mixed list
+  // Nature intent: lead with spots/hikes; otherwise interleave event / spot / hike
   const events = results.filter((r) => r.kind === "event");
   const spots = results.filter((r) => r.kind === "spot");
   const hikes = results.filter((r) => r.kind === "hike");
   const mixed: FreeHit[] = [];
-  const max = Math.max(events.length, spots.length, hikes.length);
-  for (let i = 0; i < max; i++) {
-    if (events[i]) mixed.push(events[i]!);
-    if (spots[i]) mixed.push(spots[i]!);
-    if (hikes[i]) mixed.push(hikes[i]!);
+  if (nature) {
+    for (const h of hikes) mixed.push(h);
+    for (const s of spots) mixed.push(s);
+    for (const e of events) mixed.push(e);
+  } else {
+    const max = Math.max(events.length, spots.length, hikes.length);
+    for (let i = 0; i < max; i++) {
+      if (events[i]) mixed.push(events[i]!);
+      if (spots[i]) mixed.push(spots[i]!);
+      if (hikes[i]) mixed.push(hikes[i]!);
+    }
   }
 
   return NextResponse.json({

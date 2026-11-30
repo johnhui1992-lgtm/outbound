@@ -11,7 +11,11 @@ const KEYS = {
   todos: "outbound.v4.personal-todos",
   visited: "outbound.v5.visited-places",
   favorites: "outbound.v5.favorite-places",
+  home: "outbound.v6.home-location",
 } as const;
+
+/** Default home for Soft-glass G2 travel-time cues. */
+export const DEFAULT_HOME = "Kowloon Tong";
 
 export type VisitedPlace = {
   placeId: string;
@@ -176,4 +180,17 @@ export function loadFavorites(): string[] {
 
 export function saveFavorites(ids: string[]) {
   writeJson(KEYS.favorites, ids);
+}
+
+export function loadHome(): string {
+  if (typeof window === "undefined") return DEFAULT_HOME;
+  const raw = localStorage.getItem(KEYS.home);
+  if (raw === null) return DEFAULT_HOME;
+  const trimmed = raw.trim();
+  return trimmed || DEFAULT_HOME;
+}
+
+export function saveHome(home: string) {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(KEYS.home, home.trim() || DEFAULT_HOME);
 }

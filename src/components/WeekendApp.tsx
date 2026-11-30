@@ -23,18 +23,22 @@ import type { FreeHit } from "@/lib/freeSearch";
 import { getPlace } from "@/lib/places";
 import { firstWeekendKey, seedAroundMonth, seedWeekendEvents } from "@/lib/seed";
 import {
+  DEFAULT_HOME,
   loadAge,
   loadEvents,
   loadFavorites,
+  loadHome,
   loadTodos,
   loadVisited,
   saveAge,
   saveEvents,
   saveFavorites,
+  saveHome,
   saveTodos,
   saveVisited,
   type VisitedPlace,
 } from "@/lib/storage";
+import { formatEtaLine, rankSuggestions } from "@/lib/suggestRank";
 import type { CalendarEvent, PersonalTodo } from "@/lib/types";
 
 function ageLabel(age: number): string {
@@ -68,13 +72,27 @@ function EditPencilIcon() {
   );
 }
 
-function SearchIcon() {
+function MicIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <circle cx="11" cy="11" r="7" />
-      <path d="M20 20l-3.5-3.5" />
+      <path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z" />
+      <path d="M19 11a7 7 0 0 1-14 0" />
+      <path d="M12 19v2" />
     </svg>
   );
+}
+
+function isFavoriteHit(hit: FreeHit, favoriteSet: Set<string>): boolean {
+  if (favoriteSet.has(hit.id)) return true;
+  if (hit.id.startsWith("local-") && favoriteSet.has(hit.id.slice(6))) return true;
+  for (const placeId of favoriteSet) {
+    const place = getPlace(placeId);
+    if (!place) continue;
+    const names = [place.name, place.nameZh].map((n) => n.toLowerCase());
+    const titles = [hit.title, hit.titleAlt || ""].map((n) => n.toLowerCase()).filter(Boolean);
+    if (titles.some((t) => names.some((n) => t.includes(n) || n.includes(t)))) return true;
+  }
+  return false;
 }
 
 function formatBeenDate(key: string): string {
@@ -95,17 +113,11 @@ function beenDateForHit(hit: FreeHit, visitedById: Map<string, string>): string 
   return undefined;
 }
 
-function kindIcon(kind: FreeHit["kind"], beenOnly: boolean): string {
-  if (beenOnly) return "✓";
-  if (kind === "event") return "🎫";
-  if (kind === "hike") return "🥾";
-  return "📍";
-}
-
 export default function WeekendApp() {
   const [hydrated, setHydrated] = useState(false);
   const [age, setAge] = useState(2.5);
-  const [panelPrefsOpen, setPanelPrefsOpen] = useState(true);
+  const [home, setHome] = useState(DEFAULT_HOME);
+  const [panelPrefsOpen, setPanelPrefsOpen] = useState(false);
   const [beenOnly, setBeenOnly] = useState(false);
   const [visited, setVisited] = useState<VisitedPlace[]>([]);
   const [favorites, setFavorites] = useState<string[]>([]);
@@ -123,12 +135,18 @@ export default function WeekendApp() {
   const [editTitle, setEditTitle] = useState("");
   const [editDate, setEditDate] = useState("");
   const [editTime, setEditTime] = useState("10:30");
-  const [placeSearch, setPlaceSearch] = useState("週末");
+  const [placeSearch, setPlaceSearch] = useState("I want to explore the nature");
+  const [searchDraft, setSearchDraft] = useState("I want to explore the nature");
   const [freeHits, setFreeHits] = useState<FreeHit[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [rowDate, setRowDate] = useState(() => toDateKey(nextSaturday()));
+  const [rowTime, setRowTime] = useState("15:00");
+  const [listening, setListening] = useState(false);
 
   useEffect(() => {
     const a = loadAge();
+    const h = loadHome();
     const td = loadTodos();
     const vis = loadVisited();
     const fav = loadFavorites();
@@ -139,6 +157,7 @@ export default function WeekendApp() {
       saveEvents(ev);
     }
     setAge(a);
+    setHome(h);
     setTodos(td);
     saveTodos(td);
     setVisited(vis);
@@ -149,6 +168,7 @@ export default function WeekendApp() {
     const weekend = firstWeekendKey(month);
     setSelectedDate(weekend);
     setCustomDate(weekend);
+    setRowDate(weekend);
     setHydrated(true);
   }, []);
 
@@ -222,18 +242,108 @@ export default function WeekendApp() {
   }, [placeSearch, age, hydrated]);
 
   const placeList = useMemo(() => {
-    let list = freeHits;
-    if (beenOnly) {
-      list = list.filter((hit) => Boolean(beenDateForHit(hit, visitedById)));
-    } else {
-      list = [...list].sort(
-        (a, b) =>
-          Number(Boolean(beenDateForHit(b, visitedById))) -
-          Number(Boolean(beenDateForHit(a, visitedById))),
-      );
+    const beenIds = new Set<string>();
+    for (const hit of freeHits) {
+      if (beenDateForHit(hit, visitedById)) beenIds.add(hit.id);
     }
-    return list.slice(0, beenOnly ? 24 : 12);
-  }, [freeHits, beenOnly, visitedById]);
+    const favIds = new Set<string>();
+    for (const hit of freeHits) {
+      if (isFavoriteHit(hit, favoriteSet)) favIds.add(hit.id);
+    }
+    for (const id of favoriteSet) favIds.add(id);
+    return rankSuggestions(freeHits, {
+      age,
+      home,
+      beenOnly,
+      favoriteIds: favIds,
+      beenIds,
+      query: placeSearch,
+    });
+  }, [freeHits, beenOnly, visitedById, favoriteSet, age, home, placeSearch]);
+
+  const runSuggest = (q?: string) => {
+    const next = (q ?? searchDraft).trim() || "I want to explore the nature";
+    setSearchDraft(next);
+    setPlaceSearch(next);
+    setExpandedId(null);
+    setAnnounce(`Suggesting for ${next}`);
+  };
+
+  const onHomeChange = (value: string) => {
+    setHome(value);
+    saveHome(value);
+    setAnnounce(`Home set to ${value.trim() || DEFAULT_HOME}`);
+  };
+
+  const toggleExpand = (hitId: string) => {
+    setExpandedId((cur) => {
+      if (cur === hitId) return null;
+      setRowDate(customDate || selectedDate);
+      setRowTime(customTime || "15:00");
+      return hitId;
+    });
+  };
+
+  const addFromSuggestion = (hit: FreeHit) => {
+    const date = rowDate || selectedDate;
+    const time = rowTime || "15:00";
+    const item: CalendarEvent = {
+      id: `suggest-${date}-${Date.now()}`,
+      date,
+      time,
+      title: hit.title.slice(0, 80),
+    };
+    setEvents((prev) => {
+      const next = [...prev, item];
+      saveEvents(next);
+      return next;
+    });
+    setSelectedDate(date);
+    setViewMonth(startOfMonth(parseDateKey(date)));
+    setExpandedId(null);
+    setToast("Added to calendar");
+    setAnnounce(`Added ${hit.title}`);
+  };
+
+  const startDictation = () => {
+    type Recog = {
+      lang: string;
+      interimResults: boolean;
+      onresult: ((ev: { results: { [i: number]: { [j: number]: { transcript: string } } } }) => void) | null;
+      onerror: (() => void) | null;
+      onend: (() => void) | null;
+      start: () => void;
+      stop: () => void;
+    };
+    const W = window as unknown as {
+      SpeechRecognition?: new () => Recog;
+      webkitSpeechRecognition?: new () => Recog;
+    };
+    const Ctor = W.SpeechRecognition || W.webkitSpeechRecognition;
+    if (!Ctor) {
+      setToast("Voice not available in this browser");
+      return;
+    }
+    const recog = new Ctor();
+    recog.lang = "en-HK";
+    recog.interimResults = false;
+    setListening(true);
+    recog.onresult = (ev) => {
+      const text = ev.results?.[0]?.[0]?.transcript?.trim();
+      if (text) {
+        setSearchDraft(text);
+        setPlaceSearch(text);
+      }
+    };
+    recog.onerror = () => setListening(false);
+    recog.onend = () => setListening(false);
+    try {
+      recog.start();
+    } catch {
+      setListening(false);
+      setToast("Could not start microphone");
+    }
+  };
 
   const shiftMonth = (delta: number) => {
     const next = addMonths(viewMonth, delta);
@@ -690,153 +800,205 @@ export default function WeekendApp() {
             </form>
           </section>
 
-          <section className="suggestions-card glass-panel">
-            {addEventComposer}
+          <section className="add-event-panel glass-panel">{addEventComposer}</section>
 
-            <div className={`panel-prefs${panelPrefsOpen ? " is-open" : ""}`}>
-              <button
-                type="button"
-                className="panel-prefs-sum"
-                aria-expanded={panelPrefsOpen}
-                onClick={() => setPanelPrefsOpen((o) => !o)}
-              >
-                <strong>Preferences</strong>
-                <span>Age {ageLabel(age)}</span>
-                <span aria-hidden="true">{panelPrefsOpen ? "▾" : "▸"}</span>
-              </button>
-              {panelPrefsOpen ? (
-                <div className="panel-prefs-body">
-                  <div className="panel-prefs-age">
-                    <label className="prefs-label" htmlFor="age-dial">
-                      Age
-                    </label>
-                    <input
-                      id="age-dial"
-                      className="panel-age-dial"
-                      type="range"
-                      min={0}
-                      max={12}
-                      step={0.5}
-                      value={age}
-                      name="child-age"
-                      autoComplete="off"
-                      aria-valuetext={ageLabel(age)}
-                      onChange={(e) => onAgeChange(Number(e.target.value))}
-                    />
-                    <span className="panel-age-val" aria-hidden="true">
-                      {ageLabel(age)}
-                    </span>
-                  </div>
-                  <div className="panel-prefs-filter">
-                    <span className="prefs-label" id="been-filter-label">
-                      Places we’ve been
-                    </span>
-                    <button
-                      type="button"
-                      className={`been-toggle${beenOnly ? " on" : ""}`}
-                      role="switch"
-                      aria-checked={beenOnly}
-                      aria-labelledby="been-filter-label"
-                      onClick={() => setBeenOnly((v) => !v)}
-                    >
-                      <span className="been-toggle-track" aria-hidden="true">
-                        <span className="been-toggle-knob" />
-                      </span>
-                      <span className="been-toggle-state">{beenOnly ? "On" : "Off"}</span>
-                    </button>
-                  </div>
+          <div className={`panel-prefs glass-panel${panelPrefsOpen ? " is-open" : ""}`}>
+            <button
+              type="button"
+              className="panel-prefs-sum"
+              aria-expanded={panelPrefsOpen}
+              onClick={() => setPanelPrefsOpen((o) => !o)}
+            >
+              <strong>Preferences</strong>
+              <span>
+                Age {ageLabel(age)} · Home {home.trim() || DEFAULT_HOME}
+              </span>
+              <span aria-hidden="true">{panelPrefsOpen ? "▾" : "▸"}</span>
+            </button>
+            {panelPrefsOpen ? (
+              <div className="panel-prefs-body">
+                <div className="panel-prefs-age">
+                  <label className="prefs-label" htmlFor="age-dial">
+                    Age
+                  </label>
+                  <input
+                    id="age-dial"
+                    className="panel-age-dial"
+                    type="range"
+                    min={0}
+                    max={12}
+                    step={0.5}
+                    value={age}
+                    name="child-age"
+                    autoComplete="off"
+                    aria-valuetext={ageLabel(age)}
+                    onChange={(e) => onAgeChange(Number(e.target.value))}
+                  />
+                  <span className="panel-age-val" aria-hidden="true">
+                    {ageLabel(age)}
+                  </span>
                 </div>
-              ) : null}
-            </div>
-
-            <div className="one-list-search">
-              <div className="one-list-search-field">
-                <SearchIcon />
-                <label className="sr-only" htmlFor="place-search">
-                  Search free Hong Kong events, spots, 行山
-                </label>
-                <input
-                  id="place-search"
-                  type="search"
-                  value={placeSearch}
-                  placeholder="Search free HK events, spots, 行山…"
-                  onChange={(e) => setPlaceSearch(e.target.value)}
-                  autoComplete="off"
-                />
-                {placeSearch ? (
+                <div className="panel-prefs-filter">
+                  <span className="prefs-label" id="been-filter-label">
+                    Places we’ve been
+                  </span>
                   <button
                     type="button"
-                    className="one-list-search-clear"
-                    aria-label="Clear search"
-                    onClick={() => setPlaceSearch("")}
+                    className={`been-toggle${beenOnly ? " on" : ""}`}
+                    role="switch"
+                    aria-checked={beenOnly}
+                    aria-labelledby="been-filter-label"
+                    onClick={() => setBeenOnly((v) => !v)}
                   >
-                    ×
+                    <span className="been-toggle-track" aria-hidden="true">
+                      <span className="been-toggle-knob" />
+                    </span>
+                    <span className="been-toggle-state">{beenOnly ? "On" : "Off"}</span>
                   </button>
-                ) : null}
+                </div>
+                <div className="panel-prefs-home">
+                  <label className="prefs-label" htmlFor="home-location">
+                    Home
+                  </label>
+                  <input
+                    id="home-location"
+                    className="panel-home-input"
+                    type="text"
+                    value={home}
+                    maxLength={60}
+                    placeholder="e.g. Kowloon Tong"
+                    autoComplete="address-level2"
+                    onChange={(e) => onHomeChange(e.target.value)}
+                  />
+                </div>
               </div>
-            </div>
+            ) : null}
+          </div>
 
-            <div className="one-list-wrap">
-              <p className="one-list-h">
-                {beenOnly ? "Places we’ve been" : "Free HK results"}
-                <span className="one-list-tag">
-                  {searchLoading
-                    ? "Searching…"
-                    : beenOnly
-                      ? `${placeList.length} · filtered`
-                      : `${placeList.length} mixed · been marked`}
-                </span>
-              </p>
+          <section className="suggestions-card glass-panel" aria-labelledby="suggest-heading">
+            <h2 id="suggest-heading" className="sr-only">
+              Suggestions
+            </h2>
+
+            <form
+              className="g2-capsule"
+              onSubmit={(e) => {
+                e.preventDefault();
+                runSuggest();
+              }}
+            >
+              <button
+                type="button"
+                className={`g2-mic${listening ? " is-on" : ""}`}
+                aria-label={listening ? "Listening…" : "Dictate search"}
+                onClick={startDictation}
+              >
+                <MicIcon />
+              </button>
+              <label className="sr-only" htmlFor="place-search">
+                What do you want this weekend?
+              </label>
+              <input
+                id="place-search"
+                type="search"
+                value={searchDraft}
+                placeholder="I want to explore the nature"
+                onChange={(e) => setSearchDraft(e.target.value)}
+                autoComplete="off"
+              />
+              <button type="submit" className="btn btn-solid g2-suggest-btn" disabled={searchLoading}>
+                Suggest
+              </button>
+            </form>
+
+            <div className="g2-list-wrap">
               {placeList.length > 0 ? (
-                <ul className="one-list-rows" aria-label="Free Hong Kong results">
+                <ul className="g2-rows" aria-label="Suggested places">
                   {placeList.map((hit) => {
                     const beenDate = beenDateForHit(hit, visitedById);
-                    const isFav = favoriteSet.has(hit.id);
+                    const isFav = isFavoriteHit(hit, favoriteSet);
+                    const open = expandedId === hit.id;
                     return (
-                      <li key={hit.id} className={beenDate ? "is-been" : undefined}>
-                        <span className="one-list-ico" aria-hidden="true">
-                          {kindIcon(hit.kind, beenOnly)}
-                        </span>
-                        <button
-                          type="button"
-                          className="one-list-main"
-                          onClick={() => pickPlaceIntoComposer(hit)}
-                        >
-                          <span className="one-list-nm">{hit.title}</span>
-                          {hit.titleAlt ? (
-                            <span className="one-list-zh">{hit.titleAlt}</span>
-                          ) : null}
-                          <span className="one-list-meta">{hit.meta}</span>
-                          <span className="one-list-badges">
-                            <span className={`one-list-type kind-${hit.kind}`}>{hit.typeLabel}</span>
+                      <li key={hit.id} className={`g2-row${open ? " is-open" : ""}${beenDate ? " is-been" : ""}`}>
+                        <div className="g2-row-main">
+                          <button
+                            type="button"
+                            className="g2-expand-btn"
+                            aria-expanded={open}
+                            aria-label={open ? `Collapse ${hit.title}` : `Add ${hit.title} to calendar`}
+                            onClick={() => toggleExpand(hit.id)}
+                          >
+                            {open ? "▾" : "+"}
+                          </button>
+                          <button
+                            type="button"
+                            className="g2-row-body"
+                            onClick={() => pickPlaceIntoComposer(hit)}
+                          >
+                            <span className="g2-row-title">{hit.title}</span>
+                            <span className="g2-row-sub">
+                              {formatEtaLine(hit.etaMins, hit.nearHome)}
+                            </span>
+                          </button>
+                          <div className="g2-row-aside">
                             {beenDate ? (
-                              <span className="one-list-been">
-                                ✓ Been{beenOnly ? "" : ` · ${formatBeenDate(beenDate)}`}
+                              <span className="g2-been" title={`Been ${formatBeenDate(beenDate)}`}>
+                                ✓ BEEN
                               </span>
                             ) : null}
-                            <span className="one-list-src">{hit.source}</span>
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          className={`one-list-star${isFav ? " on" : ""}`}
-                          aria-label={isFav ? `Unfavorite ${hit.title}` : `Favorite ${hit.title}`}
-                          aria-pressed={isFav}
-                          onClick={() => toggleFavorite(hit.id)}
-                        >
-                          ★
-                        </button>
+                            <button
+                              type="button"
+                              className={`g2-star${isFav ? " on" : ""}`}
+                              aria-label={isFav ? `Unfavorite ${hit.title}` : `Favorite ${hit.title}`}
+                              aria-pressed={isFav}
+                              onClick={() => toggleFavorite(hit.id)}
+                            >
+                              ★
+                            </button>
+                          </div>
+                        </div>
+                        {open ? (
+                          <form
+                            className="g2-expand-slot"
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              addFromSuggestion(hit);
+                            }}
+                          >
+                            <label className="sr-only" htmlFor={`row-date-${hit.id}`}>
+                              Date
+                            </label>
+                            <input
+                              id={`row-date-${hit.id}`}
+                              type="date"
+                              value={rowDate}
+                              onChange={(e) => setRowDate(e.target.value || selectedDate)}
+                            />
+                            <label className="sr-only" htmlFor={`row-time-${hit.id}`}>
+                              Time
+                            </label>
+                            <input
+                              id={`row-time-${hit.id}`}
+                              type="time"
+                              value={rowTime}
+                              onChange={(e) => setRowTime(e.target.value || "15:00")}
+                            />
+                            <button type="submit" className="btn btn-solid g2-add-btn">
+                              Add
+                            </button>
+                          </form>
+                        ) : null}
                       </li>
                     );
                   })}
                 </ul>
               ) : (
-                <p className="one-list-empty">
+                <p className="g2-empty">
                   {searchLoading
-                    ? "Searching free HK sources…"
+                    ? "Suggesting from free HK sources…"
                     : beenOnly
-                      ? "No visited places match. Turn the filter off to see all results."
-                      : "Try another search for Hong Kong events, spots, or 行山."}
+                      ? "No visited places match. Turn Places we’ve been off to see more."
+                      : "Try Suggest for nature, parks, or 行山."}
                 </p>
               )}
             </div>

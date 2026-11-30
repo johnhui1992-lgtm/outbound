@@ -11,6 +11,9 @@ export type FreeHit = {
   meta: string;
   source: string;
   typeLabel: "Event" | "Spot" | "行山";
+  /** Optional coords for ETA (G2). */
+  lat?: number;
+  lng?: number;
 };
 
 export type FreeSearchResponse = {
