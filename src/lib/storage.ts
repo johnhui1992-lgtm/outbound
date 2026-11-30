@@ -9,7 +9,22 @@ const KEYS = {
   packing: "outbound.v2.packing",
   age: "outbound.v2.age",
   todos: "outbound.v4.personal-todos",
+  visited: "outbound.v5.visited-places",
+  favorites: "outbound.v5.favorite-places",
 } as const;
+
+export type VisitedPlace = {
+  placeId: string;
+  /** YYYY-MM-DD last visit */
+  date: string;
+};
+
+/** Seed history so ✓ Been markers show on first load (mock A). */
+export const DEFAULT_VISITED: VisitedPlace[] = [
+  { placeId: "hong-kong-park", date: "2026-11-22" },
+  { placeId: "west-kowloon-promenade", date: "2026-11-15" },
+  { placeId: "quarry-bay-park", date: "2026-09-12" },
+];
 
 export const DEFAULT_TODOS: PersonalTodo[] = [
   { id: "todo-pack", text: "Pack wipes + spare clothes", done: false },
@@ -88,7 +103,7 @@ export function loadAge(): number {
   if (typeof window === "undefined") return 2.5;
   const raw = localStorage.getItem(KEYS.age);
   const n = raw ? Number(raw) : 2.5;
-  return Number.isFinite(n) ? Math.min(12, Math.max(0.5, n)) : 2.5;
+  return Number.isFinite(n) ? Math.min(12, Math.max(0, n)) : 2.5;
 }
 
 export function saveAge(age: number) {
@@ -123,4 +138,42 @@ export function loadTodos(): PersonalTodo[] {
 
 export function saveTodos(todos: PersonalTodo[]) {
   writeJson(KEYS.todos, todos);
+}
+
+export function loadVisited(): VisitedPlace[] {
+  const raw = readJson<VisitedPlace[] | null>(KEYS.visited, null);
+  if (!raw || !Array.isArray(raw) || raw.length === 0) {
+    return DEFAULT_VISITED.map((v) => ({ ...v }));
+  }
+  return raw
+    .filter((v) => v && typeof v.placeId === "string" && typeof v.date === "string")
+    .map((v) => ({ placeId: v.placeId, date: v.date }));
+}
+
+export function saveVisited(visited: VisitedPlace[]) {
+  writeJson(KEYS.visited, visited);
+}
+
+/** Seed a few favorites so ★ state matches mock A on first load. */
+export const DEFAULT_FAVORITES = [
+  "west-kowloon-promenade",
+  "quarry-bay-park",
+  "hong-kong-park",
+];
+
+export function loadFavorites(): string[] {
+  if (typeof window === "undefined") return [...DEFAULT_FAVORITES];
+  const raw = localStorage.getItem(KEYS.favorites);
+  if (raw === null) return [...DEFAULT_FAVORITES];
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [...DEFAULT_FAVORITES];
+    return parsed.filter((id): id is string => typeof id === "string");
+  } catch {
+    return [...DEFAULT_FAVORITES];
+  }
+}
+
+export function saveFavorites(ids: string[]) {
+  writeJson(KEYS.favorites, ids);
 }

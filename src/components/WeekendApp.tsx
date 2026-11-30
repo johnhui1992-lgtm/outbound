@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   WEEKDAY_LABELS,
   addMonths,
@@ -19,43 +19,22 @@ import {
   sundayOfWeek,
   toDateKey,
 } from "@/lib/dates";
-import {
-  ALL_DISTRICTS,
-  CATEGORY_CHIPS,
-  PLACES,
-  TYPE_LABELS,
-  filterPlaces,
-  getPlace,
-  pickSuggestion,
-} from "@/lib/places";
+import { PLACES, TYPE_LABELS, getPlace } from "@/lib/places";
 import { firstWeekendKey, seedAroundMonth, seedWeekendEvents } from "@/lib/seed";
 import {
   loadAge,
   loadEvents,
-  loadPacking,
-  loadPrefs,
+  loadFavorites,
   loadTodos,
+  loadVisited,
   saveAge,
   saveEvents,
-  savePacking,
-  savePrefs,
+  saveFavorites,
   saveTodos,
+  saveVisited,
+  type VisitedPlace,
 } from "@/lib/storage";
-import type {
-  CalendarEvent,
-  CategoryFilter,
-  District,
-  PackingItem,
-  PersonalTodo,
-  Place,
-  Prefs,
-} from "@/lib/types";
-
-const PACKING_LABELS: Record<PackingItem, string> = {
-  water: "Water",
-  snacks: "Snacks",
-  wipes: "Wipes",
-};
+import type { CalendarEvent, PersonalTodo, Place } from "@/lib/types";
 
 function ageLabel(age: number): string {
   if (age < 1) return `${Math.round(age * 12)} mo`;
@@ -97,41 +76,45 @@ function SearchIcon() {
   );
 }
 
+function formatBeenDate(key: string): string {
+  const d = parseDateKey(key);
+  return `${formatMonthShort(d)} ${d.getDate()}`;
+}
+
+function placeHaystack(p: Place): string {
+  return [p.name, p.nameZh, p.area, p.district, p.blurb, TYPE_LABELS[p.type], p.type]
+    .join(" ")
+    .toLowerCase();
+}
+
 export default function WeekendApp() {
-  const prefsTitleId = useId();
   const [hydrated, setHydrated] = useState(false);
   const [age, setAge] = useState(2.5);
-  const [prefs, setPrefs] = useState<Prefs>(() => ({
-    avoidSoftPlay: true,
-    districts: [...ALL_DISTRICTS],
-  }));
-  const [packing, setPacking] = useState<PackingItem[]>(["water", "snacks", "wipes"]);
+  const [panelPrefsOpen, setPanelPrefsOpen] = useState(true);
+  const [beenOnly, setBeenOnly] = useState(false);
+  const [visited, setVisited] = useState<VisitedPlace[]>([]);
+  const [favorites, setFavorites] = useState<string[]>([]);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [todos, setTodos] = useState<PersonalTodo[]>([]);
   const [todoDraft, setTodoDraft] = useState("");
   const [customTitle, setCustomTitle] = useState("");
   const [customDate, setCustomDate] = useState(() => toDateKey(nextSaturday()));
   const [customTime, setCustomTime] = useState("10:30");
-  const [place, setPlace] = useState<Place | null>(null);
   const [selectedDate, setSelectedDate] = useState(() => toDateKey(nextSaturday()));
   const [viewMonth, setViewMonth] = useState(() => startOfMonth(nextSaturday()));
-  const [category, setCategory] = useState<CategoryFilter>("more");
-  const [prefsOpen, setPrefsOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [announce, setAnnounce] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [editDate, setEditDate] = useState("");
   const [editTime, setEditTime] = useState("10:30");
-  const [featuredTimeOpen, setFeaturedTimeOpen] = useState(false);
-  const [featuredTime, setFeaturedTime] = useState("18:30");
-  const [placeSearch, setPlaceSearch] = useState("");
+  const [placeSearch, setPlaceSearch] = useState("harbour");
 
   useEffect(() => {
     const a = loadAge();
-    const p = loadPrefs();
-    const pk = loadPacking();
     const td = loadTodos();
+    const vis = loadVisited();
+    const fav = loadFavorites();
     const month = startOfMonth(nextSaturday());
     let ev = loadEvents();
     if (ev.length === 0) {
@@ -139,18 +122,16 @@ export default function WeekendApp() {
       saveEvents(ev);
     }
     setAge(a);
-    setPrefs(p);
-    setPacking(pk);
     setTodos(td);
     saveTodos(td);
+    setVisited(vis);
+    saveVisited(vis);
+    setFavorites(fav);
     setEvents(ev);
     setViewMonth(month);
     const weekend = firstWeekendKey(month);
     setSelectedDate(weekend);
     setCustomDate(weekend);
-    const seasonal = pickSuggestion(a, p, "seasonal", undefined, 1);
-    setPlace(seasonal ?? pickSuggestion(a, p, "more", undefined, a * 100 + ev.length));
-    setCategory(seasonal ? "seasonal" : "more");
     setHydrated(true);
   }, []);
 
@@ -190,36 +171,26 @@ export default function WeekendApp() {
       .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
   }, [events, viewMonth]);
 
-  const matched = useMemo(
-    () => filterPlaces(age, prefs, category),
-    [age, prefs, category],
-  );
+  const visitedById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const v of visited) map.set(v.placeId, v.date);
+    return map;
+  }, [visited]);
 
-  const searchHits = useMemo(() => {
+  const favoriteSet = useMemo(() => new Set(favorites), [favorites]);
+
+  const placeList = useMemo(() => {
     const q = placeSearch.trim().toLowerCase();
-    if (q.length < 1) return [];
-    return PLACES.filter((p) => {
-      const hay = [
-        p.name,
-        p.nameZh,
-        p.area,
-        p.district,
-        p.blurb,
-        TYPE_LABELS[p.type],
-        p.type,
-      ]
-        .join(" ")
-        .toLowerCase();
-      return hay.includes(q);
-    }).slice(0, 6);
-  }, [placeSearch]);
-
-  const showSearchHit = (hit: Place) => {
-    setPlace(hit);
-    setFeaturedTimeOpen(false);
-    setFeaturedTime("18:30");
-    setAnnounce(`Showing ${hit.name}`);
-  };
+    let list = PLACES.filter((p) => age >= p.minAge && age <= p.maxAge);
+    if (q) list = list.filter((p) => placeHaystack(p).includes(q));
+    if (beenOnly) list = list.filter((p) => visitedById.has(p.id));
+    if (!beenOnly) {
+      list = [...list].sort(
+        (a, b) => Number(visitedById.has(b.id)) - Number(visitedById.has(a.id)),
+      );
+    }
+    return list.slice(0, beenOnly ? 24 : 8);
+  }, [age, placeSearch, beenOnly, visitedById]);
 
   const shiftMonth = (delta: number) => {
     const next = addMonths(viewMonth, delta);
@@ -230,85 +201,25 @@ export default function WeekendApp() {
     }
   };
 
-  const suggestAnother = useCallback(() => {
-    const next = pickSuggestion(age, prefs, category, place?.id, Date.now());
-    if (!next) {
-      setToast("No matches — widen Prefs or pick More");
-      setAnnounce("No matching places.");
-      return;
-    }
-    setPlace(next);
-    setFeaturedTimeOpen(false);
-    setFeaturedTime("18:30");
-    setAnnounce(`Suggested ${next.name}`);
-  }, [age, prefs, category, place?.id]);
-
   const onAgeChange = (value: number) => {
     setAge(value);
     saveAge(value);
-    const next = pickSuggestion(value, prefs, category, undefined, value * 97);
-    setPlace(next);
     setAnnounce(`Age set to ${ageLabel(value)}.`);
   };
 
-  const onCategory = (id: CategoryFilter) => {
-    setCategory(id);
-    const next = pickSuggestion(age, prefs, id, undefined, Date.now());
-    setPlace(next);
-    setFeaturedTimeOpen(false);
-    setFeaturedTime("18:30");
-  };
-
-  const togglePacking = (item: PackingItem) => {
-    setPacking((prev) => {
-      const next = prev.includes(item) ? prev.filter((x) => x !== item) : [...prev, item];
-      savePacking(next);
+  const toggleFavorite = (placeId: string) => {
+    setFavorites((prev) => {
+      const next = prev.includes(placeId)
+        ? prev.filter((id) => id !== placeId)
+        : [...prev, placeId];
+      saveFavorites(next);
       return next;
     });
   };
 
-  const updatePrefs = (next: Prefs) => {
-    setPrefs(next);
-    savePrefs(next);
-    const suggestion = pickSuggestion(age, next, category, undefined, age * 31);
-    setPlace(suggestion);
-  };
-
-  const toggleDistrict = (d: District) => {
-    const has = prefs.districts.includes(d);
-    const districts = has
-      ? prefs.districts.filter((x) => x !== d)
-      : [...prefs.districts, d];
-    updatePrefs({ ...prefs, districts });
-  };
-
-  const addToCalendar = (time = featuredTime || "18:30") => {
-    if (!place) return;
-    const existing = events.find((e) => e.date === selectedDate && e.placeId === place.id);
-    if (existing) {
-      setToast("Already on that day");
-      setFeaturedTimeOpen(false);
-      return;
-    }
-    const next: CalendarEvent[] = [
-      ...events,
-      {
-        id: `${selectedDate}-${place.id}-${Date.now()}`,
-        date: selectedDate,
-        placeId: place.id,
-        time: time || "18:30",
-      },
-    ];
-    setEvents(next);
-    saveEvents(next);
-    setFeaturedTimeOpen(false);
-    setToast("Added to family calendar");
-    setAnnounce(`Added ${place.name}`);
-  };
-
-  const openFeaturedTime = () => {
-    if (!place) return;
-    setFeaturedTimeOpen(true);
+  const pickPlaceIntoComposer = (hit: Place) => {
+    setCustomTitle(hit.name);
+    setAnnounce(`Ready to add ${hit.name}`);
   };
 
   const addCustomEvent = () => {
@@ -421,24 +332,6 @@ export default function WeekendApp() {
     setAnnounce(`Added task: ${item.text}`);
   };
 
-  const sharePlace = async () => {
-    if (!place) return;
-    const text = `OutBound tip: ${place.name}（${place.nameZh}）— ${place.blurb}`;
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: "OUTBOUND", text });
-      } else if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text);
-        setToast("Copied share text");
-        setAnnounce("Share text copied");
-      } else {
-        setToast("Sharing not available here");
-      }
-    } catch {
-      /* cancelled */
-    }
-  };
-
   const eventsForDay = (key: string) => events.filter((e) => e.date === key);
 
   const addEventComposer = (
@@ -522,16 +415,6 @@ export default function WeekendApp() {
       />
       <div className="bg-veil" aria-hidden="true" />
 
-      <button
-        type="button"
-        className="prefs-corner"
-        aria-expanded={prefsOpen}
-        aria-controls="prefs-panel"
-        onClick={() => setPrefsOpen((o) => !o)}
-      >
-        Prefs
-      </button>
-
       <header className="brand-hero">
         <h1 className="wordmark" translate="no">
           OUTBOUND
@@ -547,7 +430,7 @@ export default function WeekendApp() {
           <h2 id="cal-heading" className="panel-title">
             Family calendar
           </h2>
-          <p className="panel-lede">Pick a day, then add the featured place — or your own.</p>
+          <p className="panel-lede">Pick a day, then add a place — or your own.</p>
 
           <div className="month-nav">
             <button
@@ -767,24 +650,80 @@ export default function WeekendApp() {
           <section className="suggestions-card glass-panel">
             {addEventComposer}
 
-            <div className={`suggest-search-b${searchHits.length > 0 ? " has-results" : ""}`}>
-              <div className="suggest-search-b-field">
+            <div className={`panel-prefs${panelPrefsOpen ? " is-open" : ""}`}>
+              <button
+                type="button"
+                className="panel-prefs-sum"
+                aria-expanded={panelPrefsOpen}
+                onClick={() => setPanelPrefsOpen((o) => !o)}
+              >
+                <strong>Preferences</strong>
+                <span>Age {ageLabel(age)}</span>
+                <span aria-hidden="true">{panelPrefsOpen ? "▾" : "▸"}</span>
+              </button>
+              {panelPrefsOpen ? (
+                <div className="panel-prefs-body">
+                  <div className="panel-prefs-age">
+                    <label className="prefs-label" htmlFor="age-dial">
+                      Age
+                    </label>
+                    <input
+                      id="age-dial"
+                      className="panel-age-dial"
+                      type="range"
+                      min={0}
+                      max={12}
+                      step={0.5}
+                      value={age}
+                      name="child-age"
+                      autoComplete="off"
+                      aria-valuetext={ageLabel(age)}
+                      onChange={(e) => onAgeChange(Number(e.target.value))}
+                    />
+                    <span className="panel-age-val" aria-hidden="true">
+                      {ageLabel(age)}
+                    </span>
+                  </div>
+                  <div className="panel-prefs-filter">
+                    <span className="prefs-label" id="been-filter-label">
+                      Places we’ve been
+                    </span>
+                    <button
+                      type="button"
+                      className={`been-toggle${beenOnly ? " on" : ""}`}
+                      role="switch"
+                      aria-checked={beenOnly}
+                      aria-labelledby="been-filter-label"
+                      onClick={() => setBeenOnly((v) => !v)}
+                    >
+                      <span className="been-toggle-track" aria-hidden="true">
+                        <span className="been-toggle-knob" />
+                      </span>
+                      <span className="been-toggle-state">{beenOnly ? "On" : "Off"}</span>
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+
+            <div className="one-list-search">
+              <div className="one-list-search-field">
                 <SearchIcon />
                 <label className="sr-only" htmlFor="place-search">
-                  Search listed and suggested places
+                  Search Hong Kong places
                 </label>
                 <input
                   id="place-search"
                   type="search"
                   value={placeSearch}
-                  placeholder="Search listed & suggested…"
+                  placeholder="Search Hong Kong places…"
                   onChange={(e) => setPlaceSearch(e.target.value)}
                   autoComplete="off"
                 />
                 {placeSearch ? (
                   <button
                     type="button"
-                    className="suggest-search-b-clear"
+                    className="one-list-search-clear"
                     aria-label="Clear search"
                     onClick={() => setPlaceSearch("")}
                   >
@@ -792,232 +731,72 @@ export default function WeekendApp() {
                   </button>
                 ) : null}
               </div>
-              {searchHits.length > 0 ? (
-                <ul className="suggest-search-b-results" role="listbox" aria-label="Search results">
-                  {searchHits.map((hit) => (
-                    <li key={hit.id}>
-                      <div className="min-w-0">
-                        <div className="suggest-search-b-hit truncate">{hit.name}</div>
-                        <div className="suggest-search-b-where truncate">
-                          {hit.area} · {TYPE_LABELS[hit.type]}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        className="suggest-search-b-show"
-                        onClick={() => showSearchHit(hit)}
-                      >
-                        Show
-                      </button>
-                    </li>
-                  ))}
+            </div>
+
+            <div className="one-list-wrap">
+              <p className="one-list-h">
+                {beenOnly ? "Places we’ve been" : "Places"}
+                <span className="one-list-tag">
+                  {beenOnly
+                    ? `${placeList.length} · filtered`
+                    : `${placeList.length} matches · been marked`}
+                </span>
+              </p>
+              {placeList.length > 0 ? (
+                <ul className="one-list-rows" aria-label="Places">
+                  {placeList.map((hit) => {
+                    const beenDate = visitedById.get(hit.id);
+                    const isFav = favoriteSet.has(hit.id);
+                    return (
+                      <li key={hit.id} className={beenDate ? "is-been" : undefined}>
+                        <span className="one-list-ico" aria-hidden="true">
+                          {beenOnly ? "✓" : "📍"}
+                        </span>
+                        <button
+                          type="button"
+                          className="one-list-main"
+                          onClick={() => pickPlaceIntoComposer(hit)}
+                        >
+                          <span className="one-list-nm">{hit.name}</span>
+                          <span className="one-list-meta">
+                            {hit.area}
+                            {hit.shortWalk ? " · Stroller-easy" : ""}
+                            {beenDate && !beenOnly ? ` · Been ${formatBeenDate(beenDate)}` : ""}
+                            {beenDate && beenOnly ? ` · ${formatBeenDate(beenDate)}` : ""}
+                          </span>
+                          <span className="one-list-badges">
+                            <span className="one-list-type">{TYPE_LABELS[hit.type]}</span>
+                            {beenDate ? (
+                              <span className="one-list-been">
+                                ✓ Been{beenOnly ? "" : ` · ${formatBeenDate(beenDate)}`}
+                              </span>
+                            ) : null}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          className={`one-list-star${isFav ? " on" : ""}`}
+                          aria-label={isFav ? `Unfavorite ${hit.name}` : `Favorite ${hit.name}`}
+                          aria-pressed={isFav}
+                          onClick={() => toggleFavorite(hit.id)}
+                        >
+                          ★
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ul>
-              ) : null}
-            </div>
-
-            <div className="chips" role="toolbar" aria-label="Place categories">
-              {CATEGORY_CHIPS.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  className={`chip${category === c.id ? " is-active" : ""}`}
-                  aria-pressed={category === c.id}
-                  onClick={() => onCategory(c.id)}
-                >
-                  {c.label}
-                </button>
-              ))}
-            </div>
-
-            {place ? (
-              <article className="featured" aria-live="polite">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                className="featured-photo"
-                src={place.thumb}
-                alt=""
-                width={648}
-                height={422}
-              />
-              <div className="featured-scrim" aria-hidden="true" />
-              <div className="featured-body">
-                <p className="featured-kicker">Featured</p>
-                <h2 className="featured-title">{place.name}</h2>
-                <p className="featured-loc">
-                  <span aria-hidden="true">📍 </span>
-                  {place.area}
+              ) : (
+                <p className="one-list-empty">
+                  {beenOnly
+                    ? "No visited places match. Turn the filter off to see all results."
+                    : "Try another search for Hong Kong places."}
                 </p>
-                <p className="featured-blurb">{place.blurb}</p>
-                {place.packingHint ? (
-                  <p className="featured-hint">Tip: {place.packingHint}</p>
-                ) : null}
-
-                <fieldset className="packing">
-                  <legend>Packing</legend>
-                  <div className="packing-row">
-                    {(Object.keys(PACKING_LABELS) as PackingItem[]).map((item) => {
-                      const checked = packing.includes(item);
-                      return (
-                        <label key={item} className={`pack-chip${checked ? " is-on" : ""}`}>
-                          <input
-                            type="checkbox"
-                            name="packing"
-                            value={item}
-                            checked={checked}
-                            onChange={() => togglePacking(item)}
-                          />
-                          {PACKING_LABELS[item]}
-                        </label>
-                      );
-                    })}
-                  </div>
-                </fieldset>
-
-                <div className="featured-actions">
-                  <button type="button" className="btn btn-ghost-light" onClick={suggestAnother}>
-                    Suggest another
-                  </button>
-                  <button type="button" className="btn btn-ghost-light" onClick={sharePlace}>
-                    Share
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost-light"
-                    aria-expanded={featuredTimeOpen}
-                    onClick={openFeaturedTime}
-                  >
-                    Add to calendar
-                  </button>
-                </div>
-                {featuredTimeOpen ? (
-                  <div className="suggest-time-a">
-                    <div className="time-inline">
-                      <span className="time-chip">
-                        Selected day · {formatAgendaDay(parseDateKey(selectedDate))}
-                      </span>
-                      <label className="sr-only" htmlFor="featured-add-time">
-                        Time
-                      </label>
-                      <input
-                        id="featured-add-time"
-                        type="time"
-                        value={featuredTime}
-                        onChange={(e) => setFeaturedTime(e.target.value || "18:30")}
-                      />
-                      <button
-                        type="button"
-                        className="time-confirm"
-                        onClick={() => addToCalendar(featuredTime)}
-                      >
-                        Add with time
-                      </button>
-                    </div>
-                  </div>
-                ) : null}
-              </div>
-            </article>
-          ) : (
-            <div className="featured featured--empty">
-              <p>No places match. Open Prefs or pick More.</p>
-              <button type="button" className="btn btn-solid" onClick={() => setPrefsOpen(true)}>
-                Open Prefs
-              </button>
+              )}
             </div>
-            )}
           </section>
         </div>
       </main>
-
-      {prefsOpen ? (
-        <div
-          className="prefs-backdrop"
-          role="presentation"
-          onClick={() => setPrefsOpen(false)}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") setPrefsOpen(false);
-          }}
-        >
-          <div
-            id="prefs-panel"
-            className="prefs-sheet glass-panel"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={prefsTitleId}
-            onClick={(e) => e.stopPropagation()}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") setPrefsOpen(false);
-            }}
-          >
-            <div className="prefs-head">
-              <h2 id={prefsTitleId} className="panel-title">
-                Preferences
-              </h2>
-              <button
-                type="button"
-                className="btn btn-text"
-                aria-label="Close preferences"
-                onClick={() => setPrefsOpen(false)}
-              >
-                Close
-              </button>
-            </div>
-
-            <div className="prefs-age">
-              <label className="age-label" htmlFor="age-dial">
-                Child’s age
-              </label>
-              <div className="age-row">
-                <input
-                  id="age-dial"
-                  className="age-dial"
-                  type="range"
-                  min={0.5}
-                  max={12}
-                  step={0.5}
-                  value={age}
-                  name="child-age"
-                  autoComplete="off"
-                  aria-valuetext={ageLabel(age)}
-                  onChange={(e) => onAgeChange(Number(e.target.value))}
-                />
-                <span className="age-value" aria-hidden="true">
-                  {ageLabel(age)}
-                </span>
-              </div>
-            </div>
-
-            <label className="pref-check">
-              <input
-                type="checkbox"
-                name="avoid-soft-play"
-                checked={prefs.avoidSoftPlay}
-                onChange={(e) =>
-                  updatePrefs({ ...prefs, avoidSoftPlay: e.target.checked })
-                }
-              />
-              Avoid soft play
-            </label>
-            <fieldset className="district-set">
-              <legend>Districts</legend>
-              <div className="district-grid">
-                {ALL_DISTRICTS.map((d) => (
-                  <label key={d} className="pref-check">
-                    <input
-                      type="checkbox"
-                      name="district"
-                      value={d}
-                      checked={prefs.districts.includes(d)}
-                      onChange={() => toggleDistrict(d)}
-                    />
-                    {d}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <p className="prefs-foot">{matched.length} places match right now.</p>
-          </div>
-        </div>
-      ) : null}
 
       <div className="sr-only" aria-live="polite">
         {announce}
