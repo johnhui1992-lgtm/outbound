@@ -1091,19 +1091,59 @@ body {
 
 .agenda-row {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.6rem;
-  padding: 0.55rem 0.65rem;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.35rem;
+  padding: 0.45rem 0.55rem;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.55);
   border: 1px solid rgba(26, 47, 74, 0.08);
+}
+
+.agenda-row.is-open {
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(26, 47, 74, 0.16);
+}
+
+.agenda-row-main {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.edit-pencil {
+  flex: 0 0 auto;
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 9px;
+  border: 1px solid rgba(26, 47, 74, 0.14);
+  background: rgba(255, 255, 255, 0.75);
+  color: var(--navy);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+}
+
+.edit-pencil svg {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+.agenda-row.is-open .edit-pencil {
+  background: var(--navy);
+  color: var(--foam);
+  border-color: var(--navy-deep);
 }
 
 .agenda-text {
   display: grid;
   gap: 0.1rem;
   min-width: 0;
+  flex: 1 1 auto;
 }
 
 .agenda-name {
@@ -1114,6 +1154,133 @@ body {
 .agenda-meta {
   color: var(--ink-soft);
   font-size: 0.78rem;
+}
+
+.agenda-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  flex: 0 0 auto;
+}
+
+.agenda-x {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 1.05rem;
+  line-height: 1;
+  padding: 0.15rem 0.35rem;
+  cursor: pointer;
+  border-radius: 8px;
+}
+
+.agenda-x:hover {
+  color: var(--navy);
+  background: rgba(26, 47, 74, 0.06);
+}
+
+.agenda-edit-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-left: 2.15rem;
+  align-items: center;
+}
+
+.agenda-edit-panel input {
+  border-radius: 999px;
+  border: 1px solid rgba(26, 47, 74, 0.14);
+  background: rgba(255, 255, 255, 0.88);
+  padding: 0.35rem 0.55rem;
+  font: inherit;
+  font-size: 0.78rem;
+  color: var(--navy);
+  min-width: 0;
+}
+
+.agenda-edit-panel input[type="text"] {
+  flex: 1 1 8rem;
+}
+
+.agenda-edit-panel input[type="date"],
+.agenda-edit-panel input[type="time"] {
+  flex: 0 0 auto;
+}
+
+.agenda-save,
+.agenda-cancel {
+  appearance: none;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 650;
+  padding: 0.32rem 0.65rem;
+  cursor: pointer;
+}
+
+.agenda-save {
+  border: 1px solid var(--navy-deep);
+  background: var(--navy);
+  color: var(--foam);
+}
+
+.agenda-save:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.agenda-cancel {
+  border: 1px solid rgba(26, 47, 74, 0.14);
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--navy);
+}
+
+/* Suggest-add-time A — inline time on selected day */
+.suggest-time-a {
+  margin-top: 0.55rem;
+}
+
+.time-inline {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.time-chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.16);
+  padding: 0.32rem 0.6rem;
+  font-size: 0.74rem;
+  color: var(--foam);
+}
+
+.time-inline input[type="time"] {
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.92);
+  padding: 0.32rem 0.5rem;
+  font: inherit;
+  font-size: 0.78rem;
+  color: var(--navy);
+}
+
+.time-confirm {
+  appearance: none;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  background: var(--navy);
+  color: var(--foam);
+  font: inherit;
+  font-weight: 650;
+  font-size: 0.74rem;
+  padding: 0.32rem 0.7rem;
+  cursor: pointer;
 }
 
 .truncate {

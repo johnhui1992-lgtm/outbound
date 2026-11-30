@@ -77,6 +77,15 @@ function GoldStar({ className }: { className?: string }) {
   );
 }
 
+function EditPencilIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 20h9" />
+      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" />
+    </svg>
+  );
+}
+
 export default function WeekendApp() {
   const prefsTitleId = useId();
   const [hydrated, setHydrated] = useState(false);
@@ -99,6 +108,12 @@ export default function WeekendApp() {
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [announce, setAnnounce] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editDate, setEditDate] = useState("");
+  const [editTime, setEditTime] = useState("10:30");
+  const [featuredTimeOpen, setFeaturedTimeOpen] = useState(false);
+  const [featuredTime, setFeaturedTime] = useState("18:30");
 
   useEffect(() => {
     const a = loadAge();
@@ -185,6 +200,8 @@ export default function WeekendApp() {
       return;
     }
     setPlace(next);
+    setFeaturedTimeOpen(false);
+    setFeaturedTime("18:30");
     setAnnounce(`Suggested ${next.name}`);
   }, [age, prefs, category, place?.id]);
 
@@ -200,6 +217,8 @@ export default function WeekendApp() {
     setCategory(id);
     const next = pickSuggestion(age, prefs, id, undefined, Date.now());
     setPlace(next);
+    setFeaturedTimeOpen(false);
+    setFeaturedTime("18:30");
   };
 
   const togglePacking = (item: PackingItem) => {
@@ -225,11 +244,12 @@ export default function WeekendApp() {
     updatePrefs({ ...prefs, districts });
   };
 
-  const addToCalendar = () => {
+  const addToCalendar = (time = featuredTime || "18:30") => {
     if (!place) return;
     const existing = events.find((e) => e.date === selectedDate && e.placeId === place.id);
     if (existing) {
       setToast("Already on that day");
+      setFeaturedTimeOpen(false);
       return;
     }
     const next: CalendarEvent[] = [
@@ -238,13 +258,19 @@ export default function WeekendApp() {
         id: `${selectedDate}-${place.id}-${Date.now()}`,
         date: selectedDate,
         placeId: place.id,
-        time: customTime || "10:30",
+        time: time || "18:30",
       },
     ];
     setEvents(next);
     saveEvents(next);
+    setFeaturedTimeOpen(false);
     setToast("Added to family calendar");
     setAnnounce(`Added ${place.name}`);
+  };
+
+  const openFeaturedTime = () => {
+    if (!place) return;
+    setFeaturedTimeOpen(true);
   };
 
   const addCustomEvent = () => {
@@ -280,7 +306,46 @@ export default function WeekendApp() {
     const next = events.filter((e) => e.id !== id);
     setEvents(next);
     saveEvents(next);
+    if (editingId === id) setEditingId(null);
     setAnnounce("Removed from calendar");
+  };
+
+  const beginEdit = (ev: CalendarEvent) => {
+    if (editingId === ev.id) {
+      setEditingId(null);
+      return;
+    }
+    setEditingId(ev.id);
+    setEditTitle(eventLabel(ev));
+    setEditDate(ev.date);
+    setEditTime(ev.time || "10:30");
+  };
+
+  const cancelEdit = () => setEditingId(null);
+
+  const saveEdit = () => {
+    if (!editingId) return;
+    const title = editTitle.trim();
+    if (!title || !editDate) return;
+    const time = editTime || "10:30";
+    setEvents((prev) => {
+      const next = prev.map((e) => {
+        if (e.id !== editingId) return e;
+        return {
+          ...e,
+          date: editDate,
+          time,
+          title: title.slice(0, 80),
+        };
+      });
+      saveEvents(next);
+      return next;
+    });
+    setViewMonth(startOfMonth(parseDateKey(editDate)));
+    setSelectedDate(editDate);
+    setEditingId(null);
+    setToast("Outing updated");
+    setAnnounce(`Updated ${title}`);
   };
 
   const openTodoCount = useMemo(() => todos.filter((t) => !t.done).length, [todos]);
@@ -522,22 +587,80 @@ export default function WeekendApp() {
                   {monthEvents.map((ev) => {
                     const name = eventLabel(ev);
                     const d = parseDateKey(ev.date);
+                    const isOpen = editingId === ev.id;
                     return (
-                      <li key={ev.id} className="agenda-row">
-                        <div className="agenda-text min-w-0">
-                          <span className="agenda-name truncate">{name}</span>
-                          <span className="agenda-meta truncate">
-                            {formatAgendaDay(d)} · {formatTimeLabel(ev.time)}
-                          </span>
+                      <li key={ev.id} className={`agenda-row${isOpen ? " is-open" : ""}`}>
+                        <div className="agenda-row-main">
+                          <button
+                            type="button"
+                            className="edit-pencil"
+                            aria-label={`Edit ${name}`}
+                            aria-expanded={isOpen}
+                            onClick={() => beginEdit(ev)}
+                          >
+                            <EditPencilIcon />
+                          </button>
+                          <div className="agenda-text min-w-0">
+                            <span className="agenda-name truncate">{name}</span>
+                            <span className="agenda-meta truncate">
+                              {formatAgendaDay(d)} · {formatTimeLabel(ev.time)}
+                            </span>
+                          </div>
+                          <div className="agenda-actions">
+                            <button
+                              type="button"
+                              className="agenda-x"
+                              aria-label={`Remove ${name}`}
+                              onClick={() => removeEvent(ev.id)}
+                            >
+                              ×
+                            </button>
+                          </div>
                         </div>
-                        <button
-                          type="button"
-                          className="btn btn-text"
-                          aria-label={`Remove ${name}`}
-                          onClick={() => removeEvent(ev.id)}
-                        >
-                          Remove
-                        </button>
+                        {isOpen ? (
+                          <form
+                            className="agenda-edit-panel"
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              saveEdit();
+                            }}
+                          >
+                            <label className="sr-only" htmlFor={`edit-title-${ev.id}`}>
+                              Title
+                            </label>
+                            <input
+                              id={`edit-title-${ev.id}`}
+                              type="text"
+                              value={editTitle}
+                              maxLength={80}
+                              onChange={(e) => setEditTitle(e.target.value)}
+                            />
+                            <label className="sr-only" htmlFor={`edit-date-${ev.id}`}>
+                              Date
+                            </label>
+                            <input
+                              id={`edit-date-${ev.id}`}
+                              type="date"
+                              value={editDate}
+                              onChange={(e) => setEditDate(e.target.value)}
+                            />
+                            <label className="sr-only" htmlFor={`edit-time-${ev.id}`}>
+                              Time
+                            </label>
+                            <input
+                              id={`edit-time-${ev.id}`}
+                              type="time"
+                              value={editTime}
+                              onChange={(e) => setEditTime(e.target.value || "10:30")}
+                            />
+                            <button type="submit" className="agenda-save" disabled={!editTitle.trim() || !editDate}>
+                              Save
+                            </button>
+                            <button type="button" className="agenda-cancel" onClick={cancelEdit}>
+                              Cancel
+                            </button>
+                          </form>
+                        ) : null}
                       </li>
                     );
                   })}
@@ -671,10 +794,40 @@ export default function WeekendApp() {
                   <button type="button" className="btn btn-ghost-light" onClick={sharePlace}>
                     Share
                   </button>
-                  <button type="button" className="btn btn-ghost-light" onClick={addToCalendar}>
+                  <button
+                    type="button"
+                    className="btn btn-ghost-light"
+                    aria-expanded={featuredTimeOpen}
+                    onClick={openFeaturedTime}
+                  >
                     Add to calendar
                   </button>
                 </div>
+                {featuredTimeOpen ? (
+                  <div className="suggest-time-a">
+                    <div className="time-inline">
+                      <span className="time-chip">
+                        Selected day · {formatAgendaDay(parseDateKey(selectedDate))}
+                      </span>
+                      <label className="sr-only" htmlFor="featured-add-time">
+                        Time
+                      </label>
+                      <input
+                        id="featured-add-time"
+                        type="time"
+                        value={featuredTime}
+                        onChange={(e) => setFeaturedTime(e.target.value || "18:30")}
+                      />
+                      <button
+                        type="button"
+                        className="time-confirm"
+                        onClick={() => addToCalendar(featuredTime)}
+                      >
+                        Add with time
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
               </div>
             </article>
           ) : (
