@@ -19,7 +19,8 @@ import {
   sundayOfWeek,
   toDateKey,
 } from "@/lib/dates";
-import { PLACES, TYPE_LABELS, getPlace } from "@/lib/places";
+import type { FreeHit } from "@/lib/freeSearch";
+import { getPlace } from "@/lib/places";
 import { firstWeekendKey, seedAroundMonth, seedWeekendEvents } from "@/lib/seed";
 import {
   loadAge,
@@ -34,7 +35,7 @@ import {
   saveVisited,
   type VisitedPlace,
 } from "@/lib/storage";
-import type { CalendarEvent, PersonalTodo, Place } from "@/lib/types";
+import type { CalendarEvent, PersonalTodo } from "@/lib/types";
 
 function ageLabel(age: number): string {
   if (age < 1) return `${Math.round(age * 12)} mo`;
@@ -81,10 +82,24 @@ function formatBeenDate(key: string): string {
   return `${formatMonthShort(d)} ${d.getDate()}`;
 }
 
-function placeHaystack(p: Place): string {
-  return [p.name, p.nameZh, p.area, p.district, p.blurb, TYPE_LABELS[p.type], p.type]
-    .join(" ")
-    .toLowerCase();
+function beenDateForHit(hit: FreeHit, visitedById: Map<string, string>): string | undefined {
+  if (visitedById.has(hit.id)) return visitedById.get(hit.id);
+  // Also match seeded local place visits by name (Hong Kong Park, etc.)
+  for (const [placeId, date] of visitedById) {
+    const place = getPlace(placeId);
+    if (!place) continue;
+    const names = [place.name, place.nameZh].map((n) => n.toLowerCase());
+    const titles = [hit.title, hit.titleAlt || ""].map((n) => n.toLowerCase()).filter(Boolean);
+    if (titles.some((t) => names.some((n) => t.includes(n) || n.includes(t)))) return date;
+  }
+  return undefined;
+}
+
+function kindIcon(kind: FreeHit["kind"], beenOnly: boolean): string {
+  if (beenOnly) return "✓";
+  if (kind === "event") return "🎫";
+  if (kind === "hike") return "🥾";
+  return "📍";
 }
 
 export default function WeekendApp() {
@@ -108,7 +123,9 @@ export default function WeekendApp() {
   const [editTitle, setEditTitle] = useState("");
   const [editDate, setEditDate] = useState("");
   const [editTime, setEditTime] = useState("10:30");
-  const [placeSearch, setPlaceSearch] = useState("harbour");
+  const [placeSearch, setPlaceSearch] = useState("週末");
+  const [freeHits, setFreeHits] = useState<FreeHit[]>([]);
+  const [searchLoading, setSearchLoading] = useState(false);
 
   useEffect(() => {
     const a = loadAge();
@@ -179,18 +196,44 @@ export default function WeekendApp() {
 
   const favoriteSet = useMemo(() => new Set(favorites), [favorites]);
 
+  useEffect(() => {
+    if (!hydrated) return;
+    const q = placeSearch.trim();
+    const ctrl = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setSearchLoading(true);
+      try {
+        const url = `/api/hk-search?q=${encodeURIComponent(q || "週末")}&age=${encodeURIComponent(String(age))}`;
+        const res = await fetch(url, { signal: ctrl.signal });
+        if (!res.ok) throw new Error(`search ${res.status}`);
+        const data = (await res.json()) as { results?: FreeHit[] };
+        setFreeHits(Array.isArray(data.results) ? data.results : []);
+      } catch (err) {
+        if ((err as Error).name === "AbortError") return;
+        setFreeHits([]);
+      } finally {
+        setSearchLoading(false);
+      }
+    }, 280);
+    return () => {
+      ctrl.abort();
+      window.clearTimeout(timer);
+    };
+  }, [placeSearch, age, hydrated]);
+
   const placeList = useMemo(() => {
-    const q = placeSearch.trim().toLowerCase();
-    let list = PLACES.filter((p) => age >= p.minAge && age <= p.maxAge);
-    if (q) list = list.filter((p) => placeHaystack(p).includes(q));
-    if (beenOnly) list = list.filter((p) => visitedById.has(p.id));
-    if (!beenOnly) {
+    let list = freeHits;
+    if (beenOnly) {
+      list = list.filter((hit) => Boolean(beenDateForHit(hit, visitedById)));
+    } else {
       list = [...list].sort(
-        (a, b) => Number(visitedById.has(b.id)) - Number(visitedById.has(a.id)),
+        (a, b) =>
+          Number(Boolean(beenDateForHit(b, visitedById))) -
+          Number(Boolean(beenDateForHit(a, visitedById))),
       );
     }
-    return list.slice(0, beenOnly ? 24 : 8);
-  }, [age, placeSearch, beenOnly, visitedById]);
+    return list.slice(0, beenOnly ? 24 : 12);
+  }, [freeHits, beenOnly, visitedById]);
 
   const shiftMonth = (delta: number) => {
     const next = addMonths(viewMonth, delta);
@@ -217,9 +260,9 @@ export default function WeekendApp() {
     });
   };
 
-  const pickPlaceIntoComposer = (hit: Place) => {
-    setCustomTitle(hit.name);
-    setAnnounce(`Ready to add ${hit.name}`);
+  const pickPlaceIntoComposer = (hit: FreeHit) => {
+    setCustomTitle(hit.title);
+    setAnnounce(`Ready to add ${hit.title}`);
   };
 
   const addCustomEvent = () => {
@@ -710,13 +753,13 @@ export default function WeekendApp() {
               <div className="one-list-search-field">
                 <SearchIcon />
                 <label className="sr-only" htmlFor="place-search">
-                  Search Hong Kong places
+                  Search free Hong Kong events, spots, 行山
                 </label>
                 <input
                   id="place-search"
                   type="search"
                   value={placeSearch}
-                  placeholder="Search Hong Kong places…"
+                  placeholder="Search free HK events, spots, 行山…"
                   onChange={(e) => setPlaceSearch(e.target.value)}
                   autoComplete="off"
                 />
@@ -735,48 +778,49 @@ export default function WeekendApp() {
 
             <div className="one-list-wrap">
               <p className="one-list-h">
-                {beenOnly ? "Places we’ve been" : "Places"}
+                {beenOnly ? "Places we’ve been" : "Free HK results"}
                 <span className="one-list-tag">
-                  {beenOnly
-                    ? `${placeList.length} · filtered`
-                    : `${placeList.length} matches · been marked`}
+                  {searchLoading
+                    ? "Searching…"
+                    : beenOnly
+                      ? `${placeList.length} · filtered`
+                      : `${placeList.length} mixed · been marked`}
                 </span>
               </p>
               {placeList.length > 0 ? (
-                <ul className="one-list-rows" aria-label="Places">
+                <ul className="one-list-rows" aria-label="Free Hong Kong results">
                   {placeList.map((hit) => {
-                    const beenDate = visitedById.get(hit.id);
+                    const beenDate = beenDateForHit(hit, visitedById);
                     const isFav = favoriteSet.has(hit.id);
                     return (
                       <li key={hit.id} className={beenDate ? "is-been" : undefined}>
                         <span className="one-list-ico" aria-hidden="true">
-                          {beenOnly ? "✓" : "📍"}
+                          {kindIcon(hit.kind, beenOnly)}
                         </span>
                         <button
                           type="button"
                           className="one-list-main"
                           onClick={() => pickPlaceIntoComposer(hit)}
                         >
-                          <span className="one-list-nm">{hit.name}</span>
-                          <span className="one-list-meta">
-                            {hit.area}
-                            {hit.shortWalk ? " · Stroller-easy" : ""}
-                            {beenDate && !beenOnly ? ` · Been ${formatBeenDate(beenDate)}` : ""}
-                            {beenDate && beenOnly ? ` · ${formatBeenDate(beenDate)}` : ""}
-                          </span>
+                          <span className="one-list-nm">{hit.title}</span>
+                          {hit.titleAlt ? (
+                            <span className="one-list-zh">{hit.titleAlt}</span>
+                          ) : null}
+                          <span className="one-list-meta">{hit.meta}</span>
                           <span className="one-list-badges">
-                            <span className="one-list-type">{TYPE_LABELS[hit.type]}</span>
+                            <span className={`one-list-type kind-${hit.kind}`}>{hit.typeLabel}</span>
                             {beenDate ? (
                               <span className="one-list-been">
                                 ✓ Been{beenOnly ? "" : ` · ${formatBeenDate(beenDate)}`}
                               </span>
                             ) : null}
+                            <span className="one-list-src">{hit.source}</span>
                           </span>
                         </button>
                         <button
                           type="button"
                           className={`one-list-star${isFav ? " on" : ""}`}
-                          aria-label={isFav ? `Unfavorite ${hit.name}` : `Favorite ${hit.name}`}
+                          aria-label={isFav ? `Unfavorite ${hit.title}` : `Favorite ${hit.title}`}
                           aria-pressed={isFav}
                           onClick={() => toggleFavorite(hit.id)}
                         >
@@ -788,9 +832,11 @@ export default function WeekendApp() {
                 </ul>
               ) : (
                 <p className="one-list-empty">
-                  {beenOnly
-                    ? "No visited places match. Turn the filter off to see all results."
-                    : "Try another search for Hong Kong places."}
+                  {searchLoading
+                    ? "Searching free HK sources…"
+                    : beenOnly
+                      ? "No visited places match. Turn the filter off to see all results."
+                      : "Try another search for Hong Kong events, spots, or 行山."}
                 </p>
               )}
             </div>

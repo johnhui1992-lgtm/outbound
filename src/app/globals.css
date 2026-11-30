@@ -756,6 +756,12 @@ body {
   color: var(--navy);
 }
 
+.one-list-zh {
+  font-size: 0.66rem;
+  color: var(--ink-soft);
+  margin-top: 0.04rem;
+}
+
 .one-list-meta {
   font-size: 0.64rem;
   color: var(--ink-soft);
@@ -769,7 +775,8 @@ body {
 }
 
 .one-list-type,
-.one-list-been {
+.one-list-been,
+.one-list-src {
   font-size: 0.54rem;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -783,9 +790,34 @@ body {
   background: rgba(196, 163, 90, 0.22);
 }
 
+.one-list-type.kind-event {
+  color: #5a2a4a;
+  background: rgba(180, 90, 130, 0.2);
+}
+
+.one-list-type.kind-spot {
+  color: var(--navy);
+  background: rgba(196, 163, 90, 0.24);
+}
+
+.one-list-type.kind-hike {
+  color: #2a4a2e;
+  background: rgba(90, 150, 100, 0.24);
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+
 .one-list-been {
   color: #2a4a2e;
   background: rgba(90, 150, 100, 0.22);
+}
+
+.one-list-src {
+  color: var(--ink-soft);
+  background: rgba(26, 47, 74, 0.06);
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 650;
 }
 
 .one-list-star {
