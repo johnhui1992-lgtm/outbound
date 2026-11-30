@@ -22,7 +22,6 @@ import {
 import {
   ALL_DISTRICTS,
   CATEGORY_CHIPS,
-  TYPE_LABELS,
   filterPlaces,
   getPlace,
   pickSuggestion,
@@ -521,16 +520,14 @@ export default function WeekendApp() {
               <div className="agenda-scroll">
                 <ul className="agenda-list">
                   {monthEvents.map((ev) => {
-                    const p = ev.placeId ? getPlace(ev.placeId) : undefined;
                     const name = eventLabel(ev);
                     const d = parseDateKey(ev.date);
-                    const kind = p ? TYPE_LABELS[p.type] : "Custom";
                     return (
                       <li key={ev.id} className="agenda-row">
                         <div className="agenda-text min-w-0">
                           <span className="agenda-name truncate">{name}</span>
                           <span className="agenda-meta truncate">
-                            {formatAgendaDay(d)} · {formatTimeLabel(ev.time)} · {kind}
+                            {formatAgendaDay(d)} · {formatTimeLabel(ev.time)}
                           </span>
                         </div>
                         <button
