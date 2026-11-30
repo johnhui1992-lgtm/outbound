@@ -265,6 +265,25 @@ function localCatalogHits(q: string, age: number): FreeHit[] {
 }
 
 export async function GET(req: NextRequest) {
+  try {
+    return await handleSearch(req);
+  } catch (err) {
+    console.error("hk-search failed", err);
+    // Never 500 the home shell — return empty with local fallback attempt
+    try {
+      const q = (req.nextUrl.searchParams.get("q") || "").trim();
+      const age = Number(req.nextUrl.searchParams.get("age") || "2.5");
+      return NextResponse.json({
+        results: localCatalogHits(q, Number.isFinite(age) ? age : 2.5),
+        sources: { fatal: "fail", local: "ok" },
+      } satisfies FreeSearchResponse);
+    } catch {
+      return NextResponse.json({ results: [], sources: { fatal: "fail" } } satisfies FreeSearchResponse);
+    }
+  }
+}
+
+async function handleSearch(req: NextRequest) {
   const q = (req.nextUrl.searchParams.get("q") || "").trim();
   const age = Number(req.nextUrl.searchParams.get("age") || "2.5");
   const sources: FreeSearchResponse["sources"] = {};
@@ -424,3 +443,4 @@ export async function GET(req: NextRequest) {
     sources,
   } satisfies FreeSearchResponse);
 }
+
