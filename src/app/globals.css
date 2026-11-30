@@ -486,6 +486,119 @@ body {
   margin: 0 0 0.55rem;
 }
 
+/* Suggest-search B — search + result list under Add my own */
+.suggest-search-b {
+  margin: 0 0 0.5rem;
+  border-radius: 14px;
+  border: 1px solid rgba(26, 47, 74, 0.12);
+  background: rgba(255, 255, 255, 0.62);
+  overflow: hidden;
+}
+
+.suggest-search-b-field {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.42rem 0.55rem;
+}
+
+.suggest-search-b.has-results .suggest-search-b-field {
+  border-bottom: 1px solid rgba(26, 47, 74, 0.08);
+}
+
+.suggest-search-b-field svg {
+  width: 0.95rem;
+  height: 0.95rem;
+  color: var(--navy);
+  flex: 0 0 auto;
+}
+
+.suggest-search-b-field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 0.8rem;
+  color: var(--navy);
+  outline: none;
+}
+
+.suggest-search-b-field input:focus-visible {
+  outline: none;
+}
+
+.suggest-search-b-clear {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 1rem;
+  line-height: 1;
+  padding: 0.1rem 0.28rem;
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.suggest-search-b-clear:hover {
+  color: var(--navy);
+  background: rgba(26, 47, 74, 0.06);
+}
+
+.suggest-search-b-results {
+  list-style: none;
+  margin: 0;
+  padding: 0.15rem 0;
+  display: grid;
+  gap: 0;
+  max-height: 9.5rem;
+  overflow-y: auto;
+}
+
+.suggest-search-b-results li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  padding: 0.4rem 0.6rem;
+}
+
+.suggest-search-b-results li + li {
+  border-top: 1px solid rgba(26, 47, 74, 0.06);
+}
+
+.suggest-search-b-hit {
+  font-weight: 650;
+  font-size: 0.78rem;
+  color: var(--navy);
+}
+
+.suggest-search-b-where {
+  color: var(--ink-soft);
+  font-size: 0.68rem;
+  margin-top: 0.05rem;
+}
+
+.suggest-search-b-show {
+  flex: 0 0 auto;
+  appearance: none;
+  border-radius: 999px;
+  border: 1px solid rgba(26, 47, 74, 0.14);
+  background: rgba(255, 255, 255, 0.88);
+  color: var(--navy);
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 650;
+  padding: 0.2rem 0.5rem;
+  cursor: pointer;
+}
+
+.suggest-search-b-show:hover {
+  background: var(--navy);
+  color: var(--foam);
+  border-color: var(--navy-deep);
+}
+
 /* —— Category chips —— */
 .chips {
   display: flex;

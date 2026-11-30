@@ -22,6 +22,8 @@ import {
 import {
   ALL_DISTRICTS,
   CATEGORY_CHIPS,
+  PLACES,
+  TYPE_LABELS,
   filterPlaces,
   getPlace,
   pickSuggestion,
@@ -86,6 +88,15 @@ function EditPencilIcon() {
   );
 }
 
+function SearchIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="11" cy="11" r="7" />
+      <path d="M20 20l-3.5-3.5" />
+    </svg>
+  );
+}
+
 export default function WeekendApp() {
   const prefsTitleId = useId();
   const [hydrated, setHydrated] = useState(false);
@@ -114,6 +125,7 @@ export default function WeekendApp() {
   const [editTime, setEditTime] = useState("10:30");
   const [featuredTimeOpen, setFeaturedTimeOpen] = useState(false);
   const [featuredTime, setFeaturedTime] = useState("18:30");
+  const [placeSearch, setPlaceSearch] = useState("");
 
   useEffect(() => {
     const a = loadAge();
@@ -182,6 +194,32 @@ export default function WeekendApp() {
     () => filterPlaces(age, prefs, category),
     [age, prefs, category],
   );
+
+  const searchHits = useMemo(() => {
+    const q = placeSearch.trim().toLowerCase();
+    if (q.length < 1) return [];
+    return PLACES.filter((p) => {
+      const hay = [
+        p.name,
+        p.nameZh,
+        p.area,
+        p.district,
+        p.blurb,
+        TYPE_LABELS[p.type],
+        p.type,
+      ]
+        .join(" ")
+        .toLowerCase();
+      return hay.includes(q);
+    }).slice(0, 6);
+  }, [placeSearch]);
+
+  const showSearchHit = (hit: Place) => {
+    setPlace(hit);
+    setFeaturedTimeOpen(false);
+    setFeaturedTime("18:30");
+    setAnnounce(`Showing ${hit.name}`);
+  };
 
   const shiftMonth = (delta: number) => {
     const next = addMonths(viewMonth, delta);
@@ -728,6 +766,54 @@ export default function WeekendApp() {
 
           <section className="suggestions-card glass-panel">
             {addEventComposer}
+
+            <div className={`suggest-search-b${searchHits.length > 0 ? " has-results" : ""}`}>
+              <div className="suggest-search-b-field">
+                <SearchIcon />
+                <label className="sr-only" htmlFor="place-search">
+                  Search listed and suggested places
+                </label>
+                <input
+                  id="place-search"
+                  type="search"
+                  value={placeSearch}
+                  placeholder="Search listed & suggested…"
+                  onChange={(e) => setPlaceSearch(e.target.value)}
+                  autoComplete="off"
+                />
+                {placeSearch ? (
+                  <button
+                    type="button"
+                    className="suggest-search-b-clear"
+                    aria-label="Clear search"
+                    onClick={() => setPlaceSearch("")}
+                  >
+                    ×
+                  </button>
+                ) : null}
+              </div>
+              {searchHits.length > 0 ? (
+                <ul className="suggest-search-b-results" role="listbox" aria-label="Search results">
+                  {searchHits.map((hit) => (
+                    <li key={hit.id}>
+                      <div className="min-w-0">
+                        <div className="suggest-search-b-hit truncate">{hit.name}</div>
+                        <div className="suggest-search-b-where truncate">
+                          {hit.area} · {TYPE_LABELS[hit.type]}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className="suggest-search-b-show"
+                        onClick={() => showSearchHit(hit)}
+                      >
+                        Show
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
 
             <div className="chips" role="toolbar" aria-label="Place categories">
               {CATEGORY_CHIPS.map((c) => (
