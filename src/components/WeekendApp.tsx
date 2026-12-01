@@ -969,21 +969,17 @@ export default function WeekendApp() {
                               addFromSuggestion(hit);
                             }}
                           >
-                            <label className="sr-only" htmlFor={`row-date-${hit.id}`}>
-                              Date
-                            </label>
                             <input
                               id={`row-date-${hit.id}`}
                               type="date"
+                              aria-label="Date"
                               value={rowDate}
                               onChange={(e) => setRowDate(e.target.value || selectedDate)}
                             />
-                            <label className="sr-only" htmlFor={`row-time-${hit.id}`}>
-                              Time
-                            </label>
                             <input
                               id={`row-time-${hit.id}`}
                               type="time"
+                              aria-label="Time"
                               value={rowTime}
                               onChange={(e) => setRowTime(e.target.value || "15:00")}
                             />
