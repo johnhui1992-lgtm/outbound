@@ -1,11 +1,17 @@
 export type PlaceType = "harbour" | "hike" | "park" | "seasonal" | "beach";
 
-export type District = "Hong Kong Island" | "Kowloon" | "New Territories" | "Outlying Islands";
+export type District =
+  | "Hong Kong Island"
+  | "Kowloon"
+  | "New Territories"
+  | "Outlying Islands";
 
-export interface Place {
+export type CategoryFilter = "short-walk" | "harbour-hike" | "seasonal" | "more";
+
+export type Place = {
   id: string;
   name: string;
-  nameZh?: string;
+  nameZh: string;
   type: PlaceType;
   district: District;
   area: string;
@@ -13,32 +19,37 @@ export interface Place {
   minAge: number;
   maxAge: number;
   softPlay: boolean;
-  /** Legacy stylised-map position 0–100 (kept for reference) */
-  x: number;
-  y: number;
-  /** WGS84 for Google Maps */
   lat: number;
   lng: number;
   accent: string;
-  packingHint?: string;
   thumb: string;
-  /** Prefer showing a label when selected / featured */
-  mapLabel?: boolean;
-}
+  packingHint?: string;
+  seasonalNote?: string;
+  shortWalk?: boolean;
+};
 
-export interface Prefs {
-  childAge: number;
-  childLabel: string;
-  favouriteTypes: PlaceType[];
+export type Prefs = {
   avoidSoftPlay: boolean;
   districts: District[];
-  beenIds: string[];
-}
+};
 
-export interface UserEvent {
+export type CalendarEvent = {
   id: string;
-  title: string;
   date: string; // YYYY-MM-DD
-  note?: string;
+  /** 24h "HH:mm" — shown on agenda as e.g. 10:30 AM */
+  time: string;
+  /** Seeded / suggested place outing */
   placeId?: string;
-}
+  /** Custom "add my own" title when placeId is absent */
+  title?: string;
+};
+
+export type PackingItem = "water" | "snacks" | "wipes";
+
+export type PersonalTodo = {
+  id: string;
+  text: string;
+  done: boolean;
+  /** Sunday YYYY-MM-DD when a done item should clear (end of that weekend) */
+  clearOn?: string;
+};

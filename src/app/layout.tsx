@@ -1,34 +1,52 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Manrope } from "next/font/google";
+import { Figtree, Great_Vibes, Libre_Baskerville, Oswald } from "next/font/google";
 import "./globals.css";
 
-const fraunces = Fraunces({
-  variable: "--font-fraunces",
+const oswald = Oswald({
+  variable: "--font-oswald",
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  display: "swap",
+});
+
+const greatVibes = Great_Vibes({
+  variable: "--font-great-vibes",
+  weight: "400",
   subsets: ["latin"],
   display: "swap",
 });
 
-const manrope = Manrope({
-  variable: "--font-manrope",
+const figtree = Figtree({
+  variable: "--font-figtree",
+  subsets: ["latin"],
+  display: "swap",
+});
+
+const libre = Libre_Baskerville({
+  variable: "--font-libre",
+  weight: ["400", "700"],
   subsets: ["latin"],
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "OutBound — Hong Kong family weekends",
+  title: "OUTBOUND — Weekend places for your family",
   description:
-    "Harbour walks, light 行山, parks and seasonal outings for Hong Kong families — with an age dial, Suggest another, and packing reminders.",
+    "Hong Kong harbour walks, light 行山, parks and seasonal outings — age dial, Suggest another, packing, and a family calendar.",
 };
 
 export const viewport: Viewport = {
-  themeColor: "#d7e2e8",
+  themeColor: "#9ec4ce",
   colorScheme: "light",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en-HK">
-      <body className={`${fraunces.variable} ${manrope.variable} antialiased`}>
+    <html
+      lang="en-HK"
+      className={`${oswald.variable} ${greatVibes.variable} ${figtree.variable} ${libre.variable}`}
+    >
+      <body className="antialiased">
         <a className="skip-link" href="#main">
           Skip to main content
         </a>
