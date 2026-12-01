@@ -2036,3 +2036,118 @@ body {
   font-size: 0.9rem;
   box-shadow: var(--shadow);
 }
+
+/* —— Narrow screens: stack forms, no horizontal clip —— */
+@media (max-width: 640px) {
+  .shell {
+    padding-left: max(0.7rem, env(safe-area-inset-left));
+    padding-right: max(0.7rem, env(safe-area-inset-right));
+  }
+
+  .main,
+  .main--split,
+  .suggest-col,
+  .calendar-panel,
+  .todo-card,
+  .add-event-panel,
+  .panel-prefs,
+  .suggestions-card,
+  .glass-panel {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  /* Title on its own row; date | time; Add full width */
+  .add-event-b2-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0.45rem;
+    align-items: stretch;
+  }
+
+  .add-event-b2-row input[type="text"] {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .add-event-b2-row input[type="date"],
+  .add-event-b2-row input[type="time"] {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    flex: unset;
+  }
+
+  .add-event-b2-btn {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  .panel-prefs-sum {
+    flex-wrap: wrap;
+    row-gap: 0.2rem;
+  }
+
+  .panel-prefs-sum span:last-child {
+    margin-left: 0;
+  }
+
+  .panel-prefs-age,
+  .panel-prefs-home,
+  .panel-prefs-filter {
+    min-width: 0;
+  }
+
+  .panel-home-input {
+    width: 100%;
+  }
+
+  .g2-capsule {
+    flex-wrap: wrap;
+    border-radius: 18px;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .g2-capsule input {
+    flex: 1 1 10rem;
+    min-width: 0;
+  }
+
+  .g2-suggest-btn {
+    flex: 1 1 auto;
+  }
+
+  .g2-list-wrap,
+  .g2-rows,
+  .g2-row,
+  .g2-row-main {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .g2-row-title {
+    overflow-wrap: anywhere;
+  }
+
+  .g2-expand-slot {
+    margin-left: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0.4rem;
+  }
+
+  .g2-expand-slot input[type="date"],
+  .g2-expand-slot input[type="time"] {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .g2-expand-slot .g2-add-btn {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+}
