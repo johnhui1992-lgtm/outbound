@@ -813,66 +813,70 @@ export default function WeekendApp() {
               <span>
                 Age {ageLabel(age)} · Home {home.trim() || DEFAULT_HOME}
               </span>
-              <span aria-hidden="true">{panelPrefsOpen ? "▾" : "▸"}</span>
+              <span className="panel-prefs-chevron" aria-hidden="true">
+                ▸
+              </span>
             </button>
-            {panelPrefsOpen ? (
-              <div className="panel-prefs-body">
-                <div className="panel-prefs-age">
-                  <label className="prefs-label" htmlFor="age-dial">
-                    Age
-                  </label>
-                  <input
-                    id="age-dial"
-                    className="panel-age-dial"
-                    type="range"
-                    min={0}
-                    max={12}
-                    step={0.5}
-                    value={age}
-                    name="child-age"
-                    autoComplete="off"
-                    aria-valuetext={ageLabel(age)}
-                    onChange={(e) => onAgeChange(Number(e.target.value))}
-                  />
-                  <span className="panel-age-val" aria-hidden="true">
-                    {ageLabel(age)}
-                  </span>
-                </div>
-                <div className="panel-prefs-filter">
-                  <span className="prefs-label" id="been-filter-label">
-                    Places we’ve been
-                  </span>
-                  <button
-                    type="button"
-                    className={`been-toggle${beenOnly ? " on" : ""}`}
-                    role="switch"
-                    aria-checked={beenOnly}
-                    aria-labelledby="been-filter-label"
-                    onClick={() => setBeenOnly((v) => !v)}
-                  >
-                    <span className="been-toggle-track" aria-hidden="true">
-                      <span className="been-toggle-knob" />
+            <div className={`panel-prefs-collapse${panelPrefsOpen ? " is-open" : ""}`}>
+              <div className="panel-prefs-collapse-inner">
+                <div className="panel-prefs-body">
+                  <div className="panel-prefs-age">
+                    <label className="prefs-label" htmlFor="age-dial">
+                      Age
+                    </label>
+                    <input
+                      id="age-dial"
+                      className="panel-age-dial"
+                      type="range"
+                      min={0}
+                      max={12}
+                      step={0.5}
+                      value={age}
+                      name="child-age"
+                      autoComplete="off"
+                      aria-valuetext={ageLabel(age)}
+                      onChange={(e) => onAgeChange(Number(e.target.value))}
+                    />
+                    <span className="panel-age-val" aria-hidden="true">
+                      {ageLabel(age)}
                     </span>
-                    <span className="been-toggle-state">{beenOnly ? "On" : "Off"}</span>
-                  </button>
-                </div>
-                <div className="panel-prefs-home">
-                  <label className="prefs-label" htmlFor="home-location">
-                    Home
-                  </label>
-                  <input
-                    id="home-location"
-                    className="panel-home-input"
-                    type="text"
-                    value={home}
-                    maxLength={60}
-                    placeholder="e.g. Kowloon Tong"
-                    autoComplete="address-level2"
-                    onChange={(e) => onHomeChange(e.target.value)}
-                  />
+                  </div>
+                  <div className="panel-prefs-filter">
+                    <span className="prefs-label" id="been-filter-label">
+                      Places we’ve been
+                    </span>
+                    <button
+                      type="button"
+                      className={`been-toggle${beenOnly ? " on" : ""}`}
+                      role="switch"
+                      aria-checked={beenOnly}
+                      aria-labelledby="been-filter-label"
+                      onClick={() => setBeenOnly((v) => !v)}
+                    >
+                      <span className="been-toggle-track" aria-hidden="true">
+                        <span className="been-toggle-knob" />
+                      </span>
+                      <span className="been-toggle-state">{beenOnly ? "On" : "Off"}</span>
+                    </button>
+                  </div>
+                  <div className="panel-prefs-home">
+                    <label className="prefs-label" htmlFor="home-location">
+                      Home
+                    </label>
+                    <input
+                      id="home-location"
+                      className="panel-home-input"
+                      type="text"
+                      value={home}
+                      maxLength={60}
+                      placeholder="e.g. Kowloon Tong"
+                      autoComplete="address-level2"
+                      onChange={(e) => onHomeChange(e.target.value)}
+                    />
+                  </div>
                 </div>
               </div>
-            ) : null}
+            </div>
           </div>
 
           <section className="suggestions-card glass-panel" aria-labelledby="suggest-heading">
