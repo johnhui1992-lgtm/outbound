@@ -2223,12 +2223,18 @@ body {
     box-sizing: border-box;
   }
 
-  /* Title on its own row; date | time; Add full width */
+  /* Title on its own row; date | time side-by-side with gap; Add full width */
   .add-event-b2-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 0.45rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 0.75rem;
+    row-gap: 0.5rem;
     align-items: stretch;
+  }
+
+  .add-event-b2-row > * {
+    min-width: 0;
+    max-width: 100%;
   }
 
   .add-event-b2-row input[type="text"] {
@@ -2243,6 +2249,14 @@ body {
     min-width: 0;
     max-width: 100%;
     flex: unset;
+    box-sizing: border-box;
+    overflow: hidden;
+    padding-inline: 0.45rem;
+    font-size: 0.74rem;
+    border-radius: 12px;
+    -webkit-appearance: none;
+    appearance: none;
+    -webkit-min-logical-width: 0;
   }
 
   .add-event-b2-btn {
@@ -2300,14 +2314,29 @@ body {
   .g2-expand-slot {
     margin-left: 0;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 0.4rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 0.75rem;
+    row-gap: 0.45rem;
+  }
+
+  .g2-expand-slot > * {
+    min-width: 0;
+    max-width: 100%;
   }
 
   .g2-expand-slot input[type="date"],
   .g2-expand-slot input[type="time"] {
     width: 100%;
     min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow: hidden;
+    padding-inline: 0.45rem;
+    font-size: 0.74rem;
+    border-radius: 12px;
+    -webkit-appearance: none;
+    appearance: none;
+    -webkit-min-logical-width: 0;
   }
 
   .g2-expand-slot .g2-add-btn {
